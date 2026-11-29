@@ -35,6 +35,11 @@ main{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10
 .msg code{direction:ltr;unicode-bidi:embed;font-family:ui-monospace,Menlo,monospace;font-size:14px}
 .empty{margin:auto;text-align:center;color:var(--mut)}
 .empty b{display:block;font-size:44px;color:var(--fg);letter-spacing:1px}
+#ov{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
+#ov[hidden],#own[hidden]{display:none}
+#ov h2{font-size:20px;margin:6px 0 12px}#ov .st{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
+#ov .st b{font-size:28px;display:block}#ov .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#ov .bar button{padding:9px 14px}
+#ov .m{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--line);font-size:14px}#ov .m:first-of-type{border-top:0}
 form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
 #send{background:var(--fg);color:var(--bg);font-weight:700;padding:0 18px}
@@ -51,6 +56,7 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <h1>Hamo</h1>
   <select id="model" aria-label="model"></select>
   <button id="code" aria-label="code">🔑</button>
+  <button id="own" aria-label="owner" hidden>📊</button>
   <button id="theme" aria-label="theme">☾</button>
   <button id="lang" aria-label="language">EN</button>
   <button id="new" data-i="new">جديد</button>
@@ -79,21 +85,35 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <textarea id="t" rows="1" placeholder="اكتب رسالتك" data-ph="ph"></textarea>
   <button id="send" type="submit" data-i="send">ابعت</button>
 </form>
+<div id="ov" hidden><h2 id="ovt"></h2><div id="ovb"></div><div class="bar"><button id="ex"></button><button id="cl"></button><button id="ovx"></button></div></div>
 <script>
 var T={ar:{new:"جديد",chat:"شات",img:"صور",hello:"اسألني أي حاجة",ph:"اكتب رسالتك",send:"ابعت",stop:"وقف",err:"حصل خطأ، جرب تاني.",rate:"استنى شوية وجرب تاني.",bri:"السطوع",con:"التباين",sat:"الألوان",blur:"تغبيش",gray:"أبيض وأسود",rot:"لف",flip:"اقلب",rst:"إعادة",dl:"تحميل",ai:"تعديل بالـ AI",str:"القوة",ainote:"تعديل الـ AI مجاني بس جودته متواضعة (512 بكسل) وبيترفع للسيرفر.",wait:"بيشتغل...",imgnote:"التعديل بيتم على موبايلك ومبيبعتش الصورة لأي حد."},
 en:{new:"New",chat:"Chat",img:"Images",hello:"Ask me anything",ph:"Type your message",send:"Send",stop:"Stop",err:"Something went wrong, try again.",rate:"Slow down and try again.",bri:"Brightness",con:"Contrast",sat:"Color",blur:"Blur",gray:"Grayscale",rot:"Rotate",flip:"Flip",rst:"Reset",dl:"Download",ai:"AI edit",str:"Strength",ainote:"AI edit is free but low quality (512px) and uploads the image to the server.",wait:"Working...",imgnote:"Editing happens on your phone. The image is not uploaded."}};
 var $=function(i){return document.getElementById(i)},S=localStorage;
 var dev=S.hdev;if(!dev){dev=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)+"abcdef0123456789");S.hdev=dev}
 function HD(){var o={"content-type":"application/json","x-hamo-device":dev};if(S.hcode)o["x-hamo-code"]=S.hcode;return o}
+var cid=null;
+function convs(){try{return JSON.parse(S.hconv||"[]")}catch(e){return[]}}
+function saveConv(){if(!S.hown)return;var a=convs(),o={id:cid||(cid=String(Date.now())),ts:Date.now(),model:$("model").value,msgs:hist.slice()},k=a.findIndex(function(x){return x.id==o.id});if(k>=0)a[k]=o;else a.push(o);try{S.hconv=JSON.stringify(a.slice(-100))}catch(e){}}
+function restore(){var a=convs();if(!S.hown||!a.length)return;var c=a[a.length-1];if(!c.msgs||!c.msgs.length)return;cid=c.id;hist=c.msgs.slice();hist.forEach(function(m){add(m.role,m.content)})}
 var lang=S.hlang||"ar",theme=S.htheme||"dark",hist=[],busy=false,ctl=null;
 function ap(){document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";document.documentElement.dataset.theme=theme;
  $("lang").textContent=lang=="ar"?"EN":"عربي";$("theme").textContent=theme=="dark"?"☀":"☾";
  document.querySelectorAll("[data-i]").forEach(function(e){e.textContent=T[lang][e.dataset.i]});
  $("t").placeholder=T[lang].ph;if(busy)$("send").textContent=T[lang].stop}
+function ownUI(){$("own").hidden=!S.hown}
+$("own").onclick=async function(){var ar=lang=="ar",T2=ar?{t:"لوحة المالك",v:"زيارات النهاردة",m:"رسائل النهاردة",u:"الموديلات النهاردة",w:"آخر 7 أيام",ex:"تصدير المحادثات",cl:"مسح المحادثات",x:"قفل",sure:"تمسح كل المحادثات المحفوظة على الجهاز ده؟",er:"تعذر تحميل الإحصائيات",none:"لسه مفيش"}:{t:"Owner panel",v:"Visits today",m:"Messages today",u:"Models today",w:"Last 7 days",ex:"Export chats",cl:"Clear chats",x:"Close",sure:"Delete all saved chats on this device?",er:"Could not load stats",none:"None yet"};
+ $("ovt").textContent=T2.t;$("ex").textContent=T2.ex;$("cl").textContent=T2.cl;$("ovx").textContent=T2.x;$("ov").hidden=false;$("ovb").textContent="…";
+ try{var r=await fetch("/api/stats",{headers:HD()});if(!r.ok)throw 0;var j=await r.json();
+  var mk=function(o){var s="",ks=Object.keys(o.models).sort(function(a,b){return o.models[b]-o.models[a]});return ks.length?ks.map(function(k){return'<div class="m"><span dir="auto">'+k.replace(/[<>&]/g,"")+'</span><span>'+o.models[k]+'</span></div>'}).join(""):'<div class="m">'+T2.none+'</div>'};
+  $("ovb").innerHTML='<div class="st">'+T2.v+'<b>'+j.today.visits+'</b></div><div class="st">'+T2.m+'<b>'+j.today.messages+'</b></div><div class="st">'+T2.u+mk(j.today)+'</div><div class="st">'+T2.w+'<div class="m"><span>'+T2.v+'</span><span>'+j.week.visits+'</span></div><div class="m"><span>'+T2.m+'</span><span>'+j.week.messages+'</span></div>'+mk(j.week)+'</div>'}catch(e){$("ovb").textContent=T2.er}
+ $("ovx").onclick=function(){$("ov").hidden=true};
+ $("ex").onclick=function(){var a=document.createElement("a");a.download="hamo-chats.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(convs(),null,1)],{type:"application/json"}));a.click()};
+ $("cl").onclick=function(){if(confirm(T2.sure)){delete S.hconv;cid=null}}};
 $("code").onclick=async function(){var ar=lang=="ar";if(S.hcode){alert(ar?"الكود شغال على الجهاز ده.":"Code is active on this device.");return}
  var c=prompt(ar?"اكتب كود الدعوة:":"Enter invite code:");if(!c)return;
  try{var r=await fetch("/api/redeem",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:c,device:dev})});
-  if(r.ok){S.hcode=c.trim().toUpperCase();alert(ar?"تمام، الكود اتفعّل.":"Code activated.")}
+  if(r.ok){var jo=await r.json().catch(function(){return{}});S.hcode=c.trim().toUpperCase();if(jo.owner){S.hown="1";ownUI();restore()}else delete S.hown;alert(jo.owner?(ar?"أهلاً يا مالك، اتفعّلت مميزات المالك.":"Owner mode activated."):(ar?"تمام، الكود اتفعّل.":"Code activated."))}
   else{var j=await r.json().catch(function(){return{}});alert(j.error=="used"?(ar?"الكود ده مستخدم قبل كده.":"This code was already used."):j.error=="rate"?(ar?"استنى شوية وجرب تاني.":"Slow down."):(ar?"الكود غلط.":"Invalid code."))}
  }catch(e){alert(ar?"حصل خطأ، جرب تاني.":"Something went wrong.")}};
 $("lang").onclick=function(){lang=lang=="ar"?"en":"ar";S.hlang=lang;ap()};
@@ -101,7 +121,7 @@ $("theme").onclick=function(){theme=theme=="dark"?"light":"dark";S.htheme=theme;
 function esc(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
 function md(s){var p=s.split("```"),o="";for(var i=0;i<p.length;i++){if(i%2){o+="<pre><code>"+esc(p[i].replace(/^\w*\n/,""))+"</code></pre>"}else{o+=esc(p[i]).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>")}}return o}
 function add(role,txt){$("empty")&&($("empty").remove());var d=document.createElement("div");d.className="msg "+(role=="user"?"u":"a");if(role=="user")d.textContent=txt;else d.innerHTML=md(txt);$("chat").appendChild(d);$("chat").scrollTop=1e9;return d}
-$("new").onclick=function(){if(ctl)ctl.abort();hist=[];$("chat").innerHTML='<div class="empty" id="empty"><b>Hamo</b><span data-i="hello"></span></div>';ap()};
+$("new").onclick=function(){if(ctl)ctl.abort();hist=[];cid=null;$("chat").innerHTML='<div class="empty" id="empty"><b>Hamo</b><span data-i="hello"></span></div>';ap()};
 $("tChat").onclick=function(){$("chat").style.display="";$("f").style.display="";$("img").style.display="none";$("tChat").className="on";$("tImg").className=""};
 $("tImg").onclick=function(){$("chat").style.display="none";$("f").style.display="none";$("img").style.display="flex";$("tImg").className="on";$("tChat").className=""};
 fetch("/api/models").then(function(r){return r.json()}).then(function(j){var s=$("model");j.models.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.name;s.appendChild(o)});if(S.hmodel)s.value=S.hmodel;if(!s.value&&s.options.length)s.selectedIndex=0}).catch(function(){});
@@ -116,7 +136,7 @@ $("f").onsubmit=async function(e){e.preventDefault();
   else{var rd=r.body.getReader(),dc=new TextDecoder(),b="";
    for(;;){var x=await rd.read();if(x.done)break;b+=dc.decode(x.value,{stream:true});var n;
     while((n=b.indexOf("\n"))>=0){var ln=b.slice(0,n).trim();b=b.slice(n+1);if(ln.indexOf("data:")!==0)continue;var d=ln.slice(5).trim();if(d=="[DONE]")continue;try{var jj=JSON.parse(d),t=jj.response!==undefined?jj.response:(jj.choices&&jj.choices[0]&&jj.choices[0].delta&&jj.choices[0].delta.content);if(t){acc+=t;el.innerHTML=md(acc);$("chat").scrollTop=1e9}}catch(_){}}}
-   if(acc)hist.push({role:"assistant",content:acc});else{el.textContent=T[lang].err;hist.pop()}}
+   if(acc){hist.push({role:"assistant",content:acc});saveConv()}else{el.textContent=T[lang].err;hist.pop()}}
  }catch(err){if(acc)hist.push({role:"assistant",content:acc});else{el.textContent=T[lang].err;hist.pop()}}
  busy=false;ctl=null;ap()};
 $("t").addEventListener("keydown",function(e){if(e.key=="Enter"&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){e.preventDefault();$("f").requestSubmit()}});
@@ -137,7 +157,8 @@ $("ai").onclick=async function(){if(!im)return;var p=$("ap").value.trim();if(!p)
   var r=await fetch("/api/img",{method:"POST",headers:HD(),body:JSON.stringify({prompt:p,image:d,width:c.width,height:c.height})});
   if(!r.ok){alert(r.status==429?T[lang].rate:T[lang].err)}else{var jr=await r.json(),u="data:image/jpeg;base64,"+jr.image,i=new Image();i.onload=function(){im=i;rotn=0;flp=false;gr=false;draw()};i.src=u}
  }catch(e){alert(T[lang].err)}b.textContent=old;b.disabled=false};
-ap();
+ap();ownUI();restore();
+if(!sessionStorage.hv){sessionStorage.hv=1;fetch("/api/hit",{method:"POST"}).catch(function(){})}
 </script>
 <script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
 </body>
