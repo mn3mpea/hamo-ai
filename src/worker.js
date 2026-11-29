@@ -9,7 +9,6 @@ const MODELS = [
   { id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron 3.5 Lightning (NVIDIA, سريع)", provider: "or" },
   { id: "@cf/openai/gpt-oss-120b", name: "GPT-OSS 120B (OpenAI) ★", provider: "cf", own: true },
   { id: "@cf/zai-org/glm-4.7-flash", name: "GLM 4.7 Flash ★", provider: "cf", own: true },
-  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", name: "mistral-small-3.1-24b-instruct ★", provider: "cf", own: true },
   { id: "@cf/google/gemma-4-26b-a4b-it", name: "Gemma 4 26B (Google) ★", provider: "cf", own: true },
   { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Google)", provider: "gemini" },
 ];
