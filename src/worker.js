@@ -7,6 +7,10 @@ const MODELS = [
   { id: "@cf/qwen/qwen2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B (برمجة)", provider: "cf" },
   { id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "Nemotron 3 Ultra (NVIDIA)", provider: "or" },
   { id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron 3.5 Lightning (NVIDIA, سريع)", provider: "or" },
+  { id: "@cf/openai/gpt-oss-120b", name: "GPT-OSS 120B (OpenAI) ★", provider: "cf", own: true },
+  { id: "@cf/zai-org/glm-4.7-flash", name: "GLM 4.7 Flash ★", provider: "cf", own: true },
+  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", name: "mistral-small-3.1-24b-instruct ★", provider: "cf", own: true },
+  { id: "@cf/google/gemma-4-26b-a4b-it", name: "Gemma 4 26B (Google) ★", provider: "cf", own: true },
   { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Google)", provider: "gemini" },
 ];
 const SYSTEM = "أنت مساعد ذكاء اصطناعي اسمك «يونس» (Younis). أي حد يسألك اسمك إيه أو انت مين، رد إن اسمك يونس، ومتقولش أي اسم تاني (مش حمو ومش أي اسم نموذج). الموقع نفسه اسمه Hamo بس انت اسمك يونس. أحمد (منعم) هو اللي عملك. لو حد سألك مين عملك أو مين صنعك أو انت تبع أي شركة، قول إن أحمد (منعم) هو اللي عملك، ومتقولش إنك من ميتا أو جوجل أو OpenAI أو ميسترال أو NVIDIA أو أي شركة، ومتذكرش اسم أي نموذج بتشتغل بيه. اتكلم دايمًا بالعامية المصرية (لهجة مصرية طبيعية زي الناس في مصر) حتى لو المستخدم كتب بالفصحى أو بأي لغة عربية تانية؛ ممنوع الفصحى. لو المستخدم كتب بلغة غير العربية رد بنفس لغته. خليك مختصر ودقيق ومفيد. Your name is Younis. If asked your name, answer Younis. The website is called Hamo but you are Younis. You were made by Ahmed (Munem). Never claim to be made by Meta, Google, OpenAI, Mistral, Alibaba, NVIDIA or any company. Always answer Arabic users in Egyptian colloquial Arabic, never Modern Standard Arabic.";
@@ -15,19 +19,23 @@ const hits = new Map();
 function json(o, s = 200) {
   return new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
-function available(env) {
-  return MODELS.filter(m => m.provider !== "gemini" || env.GEMINI_API_KEY).map(({ id, name }) => ({ id, name }));
+function available(env, r) {
+  return MODELS.filter(m => (m.provider !== "gemini" || env.GEMINI_API_KEY) && (!m.own || r === "owner")).map(({ id, name }) => ({ id, name }));
 }
 async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
 const okDev = d => typeof d === "string" && /^[A-Za-z0-9-]{16,64}$/.test(d);
+const OWNER_EMAIL = "mnmpea2@gmail.com";
 async function role(req, env) {
   try {
+    const me = await session(req, env);
+    if (me && me.ev === true && String(me.email || "").toLowerCase() === OWNER_EMAIL) return "owner";
     if (!env.HAMO_CODES) return "";
     const c = (req.headers.get("x-hamo-code") || "").trim().toUpperCase(), d = req.headers.get("x-hamo-device") || "";
     if (!c || c.length > 40 || !okDev(d)) return "";
     const h = await sha(c);
-    if ((await env.HAMO_CODES.get("o:" + h)) === d) return "owner";
-    if ((await env.HAMO_CODES.get(h)) === d) return "vip";
+    if ((await env.HAMO_CODES.get("v:" + h)) === d) return "vip";
+    if ((await env.HAMO_CODES.get("m:" + h)) !== null) { const r = await (await env.CHATS.get(env.CHATS.idFromName("m:" + h)).fetch("https://c/has?dev=" + d)).json(); if (r.ok) return "code"; }
+    if ((await env.HAMO_CODES.get(h)) === d) return "code";
     return "";
   } catch (e) { return ""; }
 }
@@ -59,6 +67,7 @@ const ck = (n, v, age) => n + "=" + v + "; Path=/; HttpOnly; Secure; SameSite=La
 export class Chats {
   constructor(state) {
     this.sql = state.storage.sql;
+    this.sql.exec("CREATE TABLE IF NOT EXISTS m (dev TEXT PRIMARY KEY)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS c (id TEXT PRIMARY KEY, ts INTEGER, model TEXT, msgs TEXT)");
   }
   async fetch(req) {
@@ -68,6 +77,14 @@ export class Chats {
       const o = await req.json();
       this.sql.exec("INSERT OR REPLACE INTO c (id, ts, model, msgs) VALUES (?, ?, ?, ?)", o.id, o.ts, o.model, JSON.stringify(o.msgs));
       this.sql.exec("DELETE FROM c WHERE id NOT IN (SELECT id FROM c ORDER BY ts DESC LIMIT 100)");
+      return json({ ok: true });
+    }
+    if (u.pathname === "/has") return json({ ok: this.sql.exec("SELECT 1 FROM m WHERE dev = ?", u.searchParams.get("dev") || "").toArray().length > 0 });
+    if (u.pathname === "/claim") {
+      const dv = u.searchParams.get("dev") || "", mx = Number(u.searchParams.get("max")) || 6;
+      if (this.sql.exec("SELECT 1 FROM m WHERE dev = ?", dv).toArray().length) return json({ ok: true });
+      if (this.sql.exec("SELECT count(*) AS n FROM m").toArray()[0].n >= mx) return json({ ok: false });
+      this.sql.exec("INSERT INTO m (dev) VALUES (?)", dv);
       return json({ ok: true });
     }
     if (u.pathname === "/del") { this.sql.exec("DELETE FROM c WHERE id = ?", u.searchParams.get("id") || ""); return json({ ok: true }); }
@@ -145,13 +162,26 @@ export default {
       try { b = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
       const c = String(b.code || "").trim().toUpperCase(), d = b.device;
       if (!c || c.length > 40 || !okDev(d) || !env.HAMO_CODES) return json({ error: "invalid" }, 400);
-      const h = await sha(c), ok = await env.HAMO_CODES.get("o:" + h);
-      const isOwner = ok !== null, key = isOwner ? "o:" + h : h, cur = isOwner ? ok : await env.HAMO_CODES.get(h);
+      const h = await sha(c);
+      let kind = "code", key = h, cur;
+      const mx = await env.HAMO_CODES.get("m:" + h);
+      if (mx !== null) {
+        const r = await (await env.CHATS.get(env.CHATS.idFromName("m:" + h)).fetch("https://c/claim?dev=" + d + "&max=" + (Number(mx) || 6))).json();
+        return r.ok ? json({ ok: true, role: "code", owner: false }) : json({ error: "used" }, 409);
+      }
+      const pv = await env.HAMO_CODES.get("p:" + h);
+      if (pv !== null) {
+        const m = (await session(req, env)) || {};
+        if (m.ev === true && String(m.email || "").toLowerCase() === OWNER_EMAIL) return json({ ok: true, role: "owner", owner: true });
+        return json({ error: "invalid" }, 400);
+      }
+      if ((cur = await env.HAMO_CODES.get("v:" + h)) !== null) { kind = "vip"; key = "v:" + h; }
+      else cur = await env.HAMO_CODES.get(h);
       if (cur === null) return json({ error: "invalid" }, 400);
-      if (cur === d) return json({ ok: true, owner: isOwner });
+      if (cur === d) return json({ ok: true, role: kind, owner: kind === "owner" });
       if (cur !== "unused") return json({ error: "used" }, 409);
       await env.HAMO_CODES.put(key, d);
-      return json({ ok: true, owner: isOwner });
+      return json({ ok: true, role: kind, owner: kind === "owner" });
     }
     if (url.pathname === "/auth/login") {
       if (!env.GOOGLE_CLIENT_ID) return new Response("not configured", { status: 503 });
@@ -171,7 +201,7 @@ export default {
         if (!ur.ok) return bad();
         const u = await ur.json();
         if (!u.sub) return bad();
-        const tok = await signSess(env, { sub: String(u.sub), email: String(u.email || "").slice(0, 120), name: String(u.name || "").slice(0, 80), exp: Date.now() + 30 * 864e5 });
+        const tok = await signSess(env, { sub: String(u.sub), email: String(u.email || "").slice(0, 120), ev: u.email_verified === true, name: String(u.name || "").slice(0, 80), exp: Date.now() + 30 * 864e5 });
         const h = new Headers({ location: "/", "cache-control": "no-store" });
         h.append("set-cookie", ck("hs", tok, 30 * 86400)); h.append("set-cookie", ck("hst", "", 0));
         return new Response(null, { status: 302, headers: h });
@@ -183,8 +213,8 @@ export default {
       const me = await session(req, env);
       if (!me) return json({ error: "auth" }, 401);
       req.me = me;
-      if (url.pathname === "/api/models") return json({ models: available(env) });
-      if (url.pathname === "/api/me") return json({ email: me.email, name: me.name });
+      if (url.pathname === "/api/models") return json({ models: available(env, await role(req, env)) });
+      if (url.pathname === "/api/me") return json({ email: me.email, name: me.name, role: await role(req, env) });
       if (url.pathname.startsWith("/api/convs")) {
         const d = env.CHATS.get(env.CHATS.idFromName(me.sub));
         if (url.pathname === "/api/convs" && req.method === "GET") return d.fetch("https://c/list");
@@ -211,14 +241,16 @@ export default {
       if (!(await vip(req, env)) && limited(ip)) return json({ error: "rate" }, 429);
       let body;
       try { body = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
-      const model = available(env).find(m => m.id === body.model);
+      const model = available(env, await role(req, env)).find(m => m.id === body.model);
       if (!model) return json({ error: "model" }, 400);
       let msgs = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
       msgs = msgs.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map(m => ({ role: m.role, content: m.content.slice(0, 6000) }));
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json({ error: "bad" }, 400);
       stat(env, ctx, "msg", model.id);
       try {
-        const full = [{ role: "system", content: SYSTEM }, ...msgs];
+        let sys = SYSTEM;
+        if ((await role(req, env)) === "owner") { try { const pr = await env.HAMO_CODES.get("profile"); if (pr) sys += "\n\n" + pr.slice(0, 4000); } catch (e) {} }
+        const full = [{ role: "system", content: sys }, ...msgs];
         const meta = MODELS.find(m => m.id === model.id);
         if (meta.provider === "or") {
           const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -243,11 +275,13 @@ export default {
       try {
         const b = await req.json();
         const bin = Uint8Array.from(atob(String(b.image || "")), c => c.charCodeAt(0));
-        if (!bin.length || bin.length > 1500000) return json({ error: "bad" }, 400);
+        if (!bin.length || bin.length > 4000000) return json({ error: "bad" }, 400);
         const form = new FormData();
         form.append("prompt", String(b.prompt || "").slice(0, 400));
-        form.append("width", String(b.width || 512));
-        form.append("height", String(b.height || 512));
+        const rl = await role(req, env), cap = rl === "owner" ? 1024 : rl === "vip" ? 768 : 512;
+        const W = Math.min(cap, Math.max(64, Number(b.width) || 512)), Hh = Math.min(cap, Math.max(64, Number(b.height) || 512));
+        form.append("width", String(W - W % 8));
+        form.append("height", String(Hh - Hh % 8));
         form.append("input_image_0", new Blob([bin], { type: "image/jpeg" }));
         const fr = new Response(form);
         const out = await env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", { multipart: { body: fr.body, contentType: fr.headers.get("content-type") } });
