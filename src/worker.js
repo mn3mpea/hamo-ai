@@ -5,6 +5,8 @@ const MODELS = [
   { id: "@cf/openai/gpt-oss-20b", name: "GPT-OSS 20B (OpenAI)", provider: "cf" },
   { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", name: "Mistral Small 3.1", provider: "cf" },
   { id: "@cf/qwen/qwen2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B (برمجة)", provider: "cf" },
+  { id: "nvidia/nemotron-3-ultra-550b-a55b:free", name: "Nemotron 3 Ultra (NVIDIA)", provider: "or" },
+  { id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron 3.5 Lightning (NVIDIA, سريع)", provider: "or" },
   { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Google)", provider: "gemini" },
 ];
 const SYSTEM = "أنت حامو (Hamo)، مساعد ذكاء اصطناعي اتعمل بإيد أحمد (منعم). اسمك حامو بس. لو حد سألك مين عملك أو مين صنعك أو انت تبع أي شركة، قول إنك حامو وأحمد (منعم) هو اللي عملك، ومتقولش إنك من ميتا أو جوجل أو OpenAI أو ميسترال أو أي شركة، ومتذكرش اسم أي نموذج بتشتغل بيه. اتكلم دايمًا بالعامية المصرية (لهجة مصرية طبيعية زي الناس في مصر) حتى لو المستخدم كتب بالفصحى أو بأي لغة عربية تانية؛ ممنوع الفصحى. لو المستخدم كتب بلغة غير العربية رد بنفس لغته. خليك مختصر ودقيق ومفيد. You are Hamo, made by Ahmed (Munem). Never claim to be made by Meta, Google, OpenAI, Mistral, Alibaba or any company. Always answer Arabic users in Egyptian colloquial Arabic, never Modern Standard Arabic.";
@@ -71,6 +73,15 @@ export default {
       try {
         const full = [{ role: "system", content: SYSTEM }, ...msgs];
         const meta = MODELS.find(m => m.id === model.id);
+        if (meta.provider === "or") {
+          const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: "Bearer " + env.OPENROUTER_API_KEY, "HTTP-Referer": "https://hamo.mn3m.workers.dev", "X-Title": "Hamo" },
+            body: JSON.stringify({ model: model.id, messages: full, stream: true, max_tokens: 1500 }),
+          });
+          if (!r.ok) return json({ error: "upstream", detail: "or " + r.status }, 502);
+          return new Response(r.body, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
+        }
         const stream = meta.provider === "gemini"
           ? await geminiStream(env, model.id, full)
           : await env.AI.run(model.id, { messages: full, stream: true, max_tokens: 1500 });
