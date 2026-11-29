@@ -20,7 +20,7 @@ function limited(ip) {
   const now = Date.now(), w = (hits.get(ip) || []).filter(t => now - t < 60000);
   w.push(now); hits.set(ip, w);
   if (hits.size > 5000) hits.clear();
-  return w.length > 12;
+  return w.length > 25;
 }
 function sse(text) { return "data: " + JSON.stringify({ response: text }) + "\n\n"; }
 
@@ -56,6 +56,7 @@ async function geminiStream(env, model, messages) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === "/googlebe9d58949c886ec9.html") return new Response("google-site-verification: googlebe9d58949c886ec9.html", { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/api/models") return json({ models: available(env) });
     if (url.pathname === "/api/chat" && req.method === "POST") {
       const ip = req.headers.get("cf-connecting-ip") || "x";
