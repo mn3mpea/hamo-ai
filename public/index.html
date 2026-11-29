@@ -9,6 +9,10 @@
 <meta property="og:description" content="شات ذكاء اصطناعي مجاني بأكتر من موديل وتعديل صور.">
 <link rel="canonical" href="https://hamo.mn3m.workers.dev/">
 <meta name="theme-color" content="#000000">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#fff;--fg:#000;--mut:#666;--line:#ddd;--card:#f3f3f3;--ubg:#000;--ufg:#fff}
 [data-theme=dark]{--bg:#000;--fg:#fff;--mut:#9a9a9a;--line:#2a2a2a;--card:#111;--ubg:#fff;--ufg:#000}
@@ -126,5 +130,6 @@ $("ai").onclick=async function(){if(!im)return;var p=$("ap").value.trim();if(!p)
  }catch(e){alert(T[lang].err)}b.textContent=old;b.disabled=false};
 ap();
 </script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
 </body>
 </html>
