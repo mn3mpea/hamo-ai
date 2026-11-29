@@ -9,7 +9,7 @@ binding = "AI"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/googlebe9d58949c886ec9.html"]
+run_worker_first = ["/api/*", "/auth/*", "/googlebe9d58949c886ec9.html"]
 
 [[kv_namespaces]]
 binding = "HAMO_CODES"
@@ -19,6 +19,14 @@ id = "4eebee4de09b490e828de3079cae4ac7"
 name = "STATS"
 class_name = "Stats"
 
+[[durable_objects.bindings]]
+name = "CHATS"
+class_name = "Chats"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Stats"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Chats"]
