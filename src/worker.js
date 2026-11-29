@@ -57,7 +57,7 @@ async function session(req, env) {
     const [p, s] = c.split("."); if (!p || !s) return null;
     if (!(await crypto.subtle.verify("HMAC", await hmacKey(env), unb64u(s), enc8.encode(p)))) return null;
     const o = JSON.parse(new TextDecoder().decode(unb64u(p)));
-    if (!o.sub || o.exp < Date.now()) return null;
+    if (!o.sub || o.exp < Date.now() || typeof o.ev !== "boolean") return null;
     return o;
   } catch (e) { return null; }
 }
@@ -155,6 +155,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/googlebe9d58949c886ec9.html") return new Response("google-site-verification: googlebe9d58949c886ec9.html", { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/api/redeem" && req.method === "POST") {
+      if (!(await session(req, env))) return json({ error: "auth" }, 401);
       const ip = req.headers.get("cf-connecting-ip") || "x";
       if (triedTooMuch(ip)) return json({ error: "rate" }, 429);
       let b;
@@ -172,7 +173,7 @@ export default {
       if (pv !== null) {
         const m = (await session(req, env)) || {};
         if (m.ev === true && String(m.email || "").toLowerCase() === OWNER_EMAIL) return json({ ok: true, role: "owner", owner: true });
-        return json({ error: "invalid" }, 400);
+        return json({ error: "account" }, 403);
       }
       if ((cur = await env.HAMO_CODES.get("v:" + h)) !== null) { kind = "vip"; key = "v:" + h; }
       else cur = await env.HAMO_CODES.get(h);
@@ -213,7 +214,7 @@ export default {
       if (!me) return json({ error: "auth" }, 401);
       req.me = me;
       if (url.pathname === "/api/models") return json({ models: available(env, await role(req, env)) });
-      if (url.pathname === "/api/me") return json({ email: me.email, name: me.name, role: await role(req, env) });
+      if (url.pathname === "/api/me") return json({ email: me.email, ev: me.ev, name: me.name, role: await role(req, env) });
       if (url.pathname.startsWith("/api/convs")) {
         const d = env.CHATS.get(env.CHATS.idFromName(me.sub));
         if (url.pathname === "/api/convs" && req.method === "GET") return d.fetch("https://c/list");
