@@ -36,6 +36,8 @@ main{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10
 .empty{margin:auto;text-align:center;color:var(--mut)}
 .empty b{display:block;font-size:44px;color:var(--fg);letter-spacing:1px}
 .tabs .lnk{margin-inline-start:auto;border:0;background:none;color:var(--mut);font-size:12px;padding:0 4px;text-decoration:underline;text-underline-offset:2px}.tabs .lnk:hover{color:var(--fg)}
+#hv{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}#hv[hidden]{display:none}
+#hv .it{display:block;width:100%;text-align:start;margin:8px 0;padding:12px;background:var(--card)}#hv .it small{display:block;color:var(--mut);margin-top:2px}
 #ov{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
 #ov[hidden],#own[hidden]{display:none}
 #ov h2{font-size:20px;margin:6px 0 12px}#ov .st{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;margin:10px 0}
@@ -62,7 +64,7 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <button id="lang" aria-label="language">EN</button>
   <button id="new" data-i="new">جديد</button>
 </header>
-<div class="tabs"><button id="tChat" class="on" data-i="chat">شات</button><button id="tImg" data-i="img">صور</button><button id="clr" data-i="clr" class="lnk">مسح المحادثات</button></div>
+<div class="tabs"><button id="tChat" class="on" data-i="chat">شات</button><button id="tImg" data-i="img">صور</button><button id="hs" data-i="hs" class="lnk" style="margin-inline-start:auto">سجل</button><button id="clr" data-i="clr" class="lnk" style="margin-inline-start:0">مسح المحادثات</button></div>
 <main id="chat"><div class="empty" id="empty"><b>Hamo</b><span data-i="hello">اسألني أي حاجة</span></div></main>
 <section id="img">
   <input type="file" id="file" accept="image/*">
@@ -87,9 +89,10 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <button id="send" type="submit" data-i="send">ابعت</button>
 </form>
 <div id="ov" hidden><h2 id="ovt"></h2><div id="ovb"></div><div class="bar"><button id="ex"></button><button id="cl"></button><button id="ovx"></button></div></div>
+<div id="hv" hidden><div class="bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="hnew" style="padding:9px 14px"></button><button id="hx" style="padding:9px 14px"></button></div><div id="hl"></div></div>
 <script>
-var T={ar:{clr:"مسح المحادثات",new:"جديد",chat:"شات",img:"صور",hello:"اسألني أي حاجة",ph:"اكتب رسالتك",send:"ابعت",stop:"وقف",err:"حصل خطأ، جرب تاني.",rate:"استنى شوية وجرب تاني.",bri:"السطوع",con:"التباين",sat:"الألوان",blur:"تغبيش",gray:"أبيض وأسود",rot:"لف",flip:"اقلب",rst:"إعادة",dl:"تحميل",ai:"تعديل بالـ AI",str:"القوة",ainote:"تعديل الـ AI مجاني بس جودته متواضعة (512 بكسل) وبيترفع للسيرفر.",wait:"بيشتغل...",imgnote:"التعديل بيتم على موبايلك ومبيبعتش الصورة لأي حد."},
-en:{clr:"Clear chats",new:"New",chat:"Chat",img:"Images",hello:"Ask me anything",ph:"Type your message",send:"Send",stop:"Stop",err:"Something went wrong, try again.",rate:"Slow down and try again.",bri:"Brightness",con:"Contrast",sat:"Color",blur:"Blur",gray:"Grayscale",rot:"Rotate",flip:"Flip",rst:"Reset",dl:"Download",ai:"AI edit",str:"Strength",ainote:"AI edit is free but low quality (512px) and uploads the image to the server.",wait:"Working...",imgnote:"Editing happens on your phone. The image is not uploaded."}};
+var T={ar:{hs:"سجل",hnew:"محادثة جديدة",hx:"قفل",hnone:"مفيش محادثات محفوظة",clr:"مسح المحادثات",new:"جديد",chat:"شات",img:"صور",hello:"اسألني أي حاجة",ph:"اكتب رسالتك",send:"ابعت",stop:"وقف",err:"حصل خطأ، جرب تاني.",rate:"استنى شوية وجرب تاني.",bri:"السطوع",con:"التباين",sat:"الألوان",blur:"تغبيش",gray:"أبيض وأسود",rot:"لف",flip:"اقلب",rst:"إعادة",dl:"تحميل",ai:"تعديل بالـ AI",str:"القوة",ainote:"تعديل الـ AI مجاني بس جودته متواضعة (512 بكسل) وبيترفع للسيرفر.",wait:"بيشتغل...",imgnote:"التعديل بيتم على موبايلك ومبيبعتش الصورة لأي حد."},
+en:{hs:"History",hnew:"New chat",hx:"Close",hnone:"No saved chats",clr:"Clear chats",new:"New",chat:"Chat",img:"Images",hello:"Ask me anything",ph:"Type your message",send:"Send",stop:"Stop",err:"Something went wrong, try again.",rate:"Slow down and try again.",bri:"Brightness",con:"Contrast",sat:"Color",blur:"Blur",gray:"Grayscale",rot:"Rotate",flip:"Flip",rst:"Reset",dl:"Download",ai:"AI edit",str:"Strength",ainote:"AI edit is free but low quality (512px) and uploads the image to the server.",wait:"Working...",imgnote:"Editing happens on your phone. The image is not uploaded."}};
 var $=function(i){return document.getElementById(i)},S=localStorage;
 var dev=S.hdev;if(!dev){dev=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)+"abcdef0123456789");S.hdev=dev}
 function HD(){var o={"content-type":"application/json","x-hamo-device":dev};if(S.hcode)o["x-hamo-code"]=S.hcode;return o}
@@ -122,6 +125,13 @@ $("theme").onclick=function(){theme=theme=="dark"?"light":"dark";S.htheme=theme;
 function esc(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
 function md(s){var p=s.split("```"),o="";for(var i=0;i<p.length;i++){if(i%2){o+="<pre><code>"+esc(p[i].replace(/^\w*\n/,""))+"</code></pre>"}else{o+=esc(p[i]).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>")}}return o}
 function add(role,txt){$("empty")&&($("empty").remove());var d=document.createElement("div");d.className="msg "+(role=="user"?"u":"a");if(role=="user")d.textContent=txt;else d.innerHTML=md(txt);$("chat").appendChild(d);$("chat").scrollTop=1e9;return d}
+function openConv(c){if(ctl)ctl.abort();$("tChat").onclick();$("chat").innerHTML="";cid=c.id;hist=c.msgs.slice();hist.forEach(function(m){add(m.role,m.content)});$("hv").hidden=true}
+$("hs").onclick=function(){var a=convs().filter(function(c){return c.msgs&&c.msgs.length}).reverse(),L=$("hl");L.innerHTML="";$("hnew").textContent=T[lang].hnew;$("hx").textContent=T[lang].hx;
+ if(!a.length){var p=document.createElement("p");p.style.color="var(--mut)";p.textContent=T[lang].hnone;L.appendChild(p)}
+ a.forEach(function(c){var f=c.msgs.find(function(m){return m.role=="user"}),t=(f?f.content:"").replace(/\s+/g," ").slice(0,70)||"…",b=document.createElement("button"),d=document.createElement("small");b.className="it";b.textContent=t;b.setAttribute("dir","auto");d.textContent=new Date(c.ts).toLocaleString(lang=="ar"?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});b.appendChild(d);b.onclick=function(){openConv(c)};L.appendChild(b)});
+ $("hv").hidden=false};
+$("hx").onclick=function(){$("hv").hidden=true};
+$("hnew").onclick=function(){$("hv").hidden=true;$("tChat").onclick();$("new").onclick()};
 $("clr").onclick=function(){if(!confirm(lang=="ar"?"تمسح كل المحادثات المحفوظة على الجهاز ده؟":"Delete all saved chats on this device?"))return;if(ctl)ctl.abort();delete S.hconv;$("new").onclick()};
 $("new").onclick=function(){if(ctl)ctl.abort();hist=[];cid=null;$("chat").innerHTML='<div class="empty" id="empty"><b>Hamo</b><span data-i="hello"></span></div>';ap()};
 $("tChat").onclick=function(){$("chat").style.display="";$("f").style.display="";$("img").style.display="none";$("tChat").className="on";$("tImg").className=""};
