@@ -14,3 +14,11 @@ run_worker_first = ["/api/*", "/googlebe9d58949c886ec9.html"]
 [[kv_namespaces]]
 binding = "HAMO_CODES"
 id = "4eebee4de09b490e828de3079cae4ac7"
+
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Stats"]
