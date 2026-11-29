@@ -20,13 +20,36 @@ function available(env) {
 }
 async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
 const okDev = d => typeof d === "string" && /^[A-Za-z0-9-]{16,64}$/.test(d);
-async function vip(req, env) {
+async function role(req, env) {
   try {
-    if (!env.HAMO_CODES) return false;
+    if (!env.HAMO_CODES) return "";
     const c = (req.headers.get("x-hamo-code") || "").trim().toUpperCase(), d = req.headers.get("x-hamo-device") || "";
-    if (!c || c.length > 40 || !okDev(d)) return false;
-    return (await env.HAMO_CODES.get(await sha(c))) === d;
-  } catch (e) { return false; }
+    if (!c || c.length > 40 || !okDev(d)) return "";
+    const h = await sha(c);
+    if ((await env.HAMO_CODES.get("o:" + h)) === d) return "owner";
+    if ((await env.HAMO_CODES.get(h)) === d) return "vip";
+    return "";
+  } catch (e) { return ""; }
+}
+const vip = role;
+function cairoDay(t) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(t || new Date()); }
+function stat(env, ctx, kind, model) {
+  try { if (!env.STATS) return; const st = env.STATS.get(env.STATS.idFromName("main")); const p = st.fetch("https://s/add?day=" + cairoDay() + "&kind=" + kind + "&model=" + encodeURIComponent(model || "")); if (ctx && ctx.waitUntil) ctx.waitUntil(p); } catch (e) {}
+}
+export class Stats {
+  constructor(state) {
+    this.sql = state.storage.sql;
+    this.sql.exec("CREATE TABLE IF NOT EXISTS ev(day TEXT, kind TEXT, model TEXT, n INTEGER, PRIMARY KEY(day,kind,model))");
+  }
+  async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/add") {
+      this.sql.exec("INSERT INTO ev(day,kind,model,n) VALUES(?,?,?,1) ON CONFLICT(day,kind,model) DO UPDATE SET n=n+1", u.searchParams.get("day"), u.searchParams.get("kind"), u.searchParams.get("model") || "");
+      return new Response("ok");
+    }
+    const rows = this.sql.exec("SELECT day,kind,model,n FROM ev WHERE day >= ? ORDER BY day DESC", u.searchParams.get("since") || "0000").toArray();
+    return new Response(JSON.stringify(rows), { headers: { "content-type": "application/json" } });
+  }
 }
 const tries = new Map();
 function triedTooMuch(ip) {
@@ -73,7 +96,7 @@ async function geminiStream(env, model, messages) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === "/googlebe9d58949c886ec9.html") return new Response("google-site-verification: googlebe9d58949c886ec9.html", { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/api/models") return json({ models: available(env) });
@@ -84,12 +107,22 @@ export default {
       try { b = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
       const c = String(b.code || "").trim().toUpperCase(), d = b.device;
       if (!c || c.length > 40 || !okDev(d) || !env.HAMO_CODES) return json({ error: "invalid" }, 400);
-      const key = await sha(c), cur = await env.HAMO_CODES.get(key);
+      const h = await sha(c), ok = await env.HAMO_CODES.get("o:" + h);
+      const isOwner = ok !== null, key = isOwner ? "o:" + h : h, cur = isOwner ? ok : await env.HAMO_CODES.get(h);
       if (cur === null) return json({ error: "invalid" }, 400);
-      if (cur === d) return json({ ok: true });
+      if (cur === d) return json({ ok: true, owner: isOwner });
       if (cur !== "unused") return json({ error: "used" }, 409);
       await env.HAMO_CODES.put(key, d);
-      return json({ ok: true });
+      return json({ ok: true, owner: isOwner });
+    }
+    if (url.pathname === "/api/hit" && req.method === "POST") { stat(env, ctx, "visit", ""); return json({ ok: true }); }
+    if (url.pathname === "/api/stats" && req.method === "GET") {
+      if ((await role(req, env)) !== "owner" || !env.STATS) return json({ error: "no" }, 403);
+      const today = cairoDay(), since = cairoDay(new Date(Date.now() - 6 * 864e5));
+      const r = await env.STATS.get(env.STATS.idFromName("main")).fetch("https://s/get?since=" + since);
+      const rows = await r.json(), names = Object.fromEntries(MODELS.map(m => [m.id, m.name]));
+      const agg = d => { const o = { visits: 0, messages: 0, models: {} }; for (const x of rows) { if (d && x.day !== today) continue; if (x.kind === "visit") o.visits += x.n; else if (x.kind === "msg") { o.messages += x.n; const k = names[x.model] || x.model; o.models[k] = (o.models[k] || 0) + x.n; } } return o; };
+      return json({ today: agg(true), week: agg(false), day: today });
     }
     if (url.pathname === "/api/chat" && req.method === "POST") {
       const ip = req.headers.get("cf-connecting-ip") || "x";
@@ -101,6 +134,7 @@ export default {
       let msgs = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
       msgs = msgs.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map(m => ({ role: m.role, content: m.content.slice(0, 6000) }));
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json({ error: "bad" }, 400);
+      stat(env, ctx, "msg", model.id);
       try {
         const full = [{ role: "system", content: SYSTEM }, ...msgs];
         const meta = MODELS.find(m => m.id === model.id);
