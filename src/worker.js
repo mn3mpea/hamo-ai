@@ -1,0 +1,104 @@
+const MODELS = [
+  { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "Llama 3.3 70B (Meta)", provider: "cf" },
+  { id: "@cf/meta/llama-3.1-8b-instruct-fast", name: "Llama 3.1 8B (Meta, سريع)", provider: "cf" },
+  { id: "@cf/meta/llama-4-scout-17b-16e-instruct", name: "Llama 4 Scout (Meta)", provider: "cf" },
+  { id: "@cf/openai/gpt-oss-20b", name: "GPT-OSS 20B (OpenAI)", provider: "cf" },
+  { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", name: "Mistral Small 3.1", provider: "cf" },
+  { id: "@cf/qwen/qwen2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B (برمجة)", provider: "cf" },
+  { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Google)", provider: "gemini" },
+];
+const SYSTEM = "You are Hamo AI, a helpful assistant. Reply in the same language the user writes in. If the user writes Arabic, reply in clear Egyptian-friendly Arabic. Be concise and accurate.";
+const hits = new Map();
+
+function json(o, s = 200) {
+  return new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+}
+function available(env) {
+  return MODELS.filter(m => m.provider !== "gemini" || env.GEMINI_API_KEY).map(({ id, name }) => ({ id, name }));
+}
+function limited(ip) {
+  const now = Date.now(), w = (hits.get(ip) || []).filter(t => now - t < 60000);
+  w.push(now); hits.set(ip, w);
+  if (hits.size > 5000) hits.clear();
+  return w.length > 12;
+}
+function sse(text) { return "data: " + JSON.stringify({ response: text }) + "\n\n"; }
+
+async function geminiStream(env, model, messages) {
+  const contents = messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":streamGenerateContent?alt=sse", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: SYSTEM }] }, contents }),
+  });
+  if (!r.ok) throw new Error("gemini " + r.status);
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  let buf = "";
+  const ts = new TransformStream({
+    transform(chunk, ctl) {
+      buf += dec.decode(chunk, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        try {
+          const j = JSON.parse(line.slice(5));
+          const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+          if (t) ctl.enqueue(enc.encode(sse(t)));
+        } catch (e) {}
+      }
+    },
+    flush(ctl) { ctl.enqueue(enc.encode("data: [DONE]\n\n")); },
+  });
+  return r.body.pipeThrough(ts);
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname === "/api/models") return json({ models: available(env) });
+    if (url.pathname === "/api/chat" && req.method === "POST") {
+      const ip = req.headers.get("cf-connecting-ip") || "x";
+      if (limited(ip)) return json({ error: "rate" }, 429);
+      let body;
+      try { body = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
+      const model = available(env).find(m => m.id === body.model);
+      if (!model) return json({ error: "model" }, 400);
+      let msgs = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
+      msgs = msgs.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map(m => ({ role: m.role, content: m.content.slice(0, 6000) }));
+      if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json({ error: "bad" }, 400);
+      try {
+        const full = [{ role: "system", content: SYSTEM }, ...msgs];
+        const meta = MODELS.find(m => m.id === model.id);
+        const stream = meta.provider === "gemini"
+          ? await geminiStream(env, model.id, full)
+          : await env.AI.run(model.id, { messages: full, stream: true, max_tokens: 1500 });
+        return new Response(stream, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
+      } catch (e) {
+        return json({ error: "upstream", detail: String(e.message || e).slice(0, 200) }, 502);
+      }
+    }
+    if (url.pathname === "/api/img" && req.method === "POST") {
+      const ip = req.headers.get("cf-connecting-ip") || "x";
+      if (limited(ip)) return json({ error: "rate" }, 429);
+      try {
+        const b = await req.json();
+        const bin = Uint8Array.from(atob(String(b.image || "")), c => c.charCodeAt(0));
+        if (!bin.length || bin.length > 1500000) return json({ error: "bad" }, 400);
+        const form = new FormData();
+        form.append("prompt", String(b.prompt || "").slice(0, 400));
+        form.append("width", String(b.width || 512));
+        form.append("height", String(b.height || 512));
+        form.append("input_image_0", new Blob([bin], { type: "image/jpeg" }));
+        const fr = new Response(form);
+        const out = await env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", { multipart: { body: fr.body, contentType: fr.headers.get("content-type") } });
+        const img = out && out.image ? out.image : null;
+        if (!img) return json({ error: "upstream", detail: JSON.stringify(out).slice(0, 200) }, 502);
+        return json({ image: img });
+      } catch (e) {
+        return json({ error: "upstream", detail: String(e.message || e).slice(0, 200) }, 502);
+      }
+    }
+    return env.ASSETS.fetch(req);
+  },
+};
