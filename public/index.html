@@ -50,6 +50,7 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
 <header>
   <h1>Hamo</h1>
   <select id="model" aria-label="model"></select>
+  <button id="code" aria-label="code">🔑</button>
   <button id="theme" aria-label="theme">☾</button>
   <button id="lang" aria-label="language">EN</button>
   <button id="new" data-i="new">جديد</button>
@@ -82,11 +83,19 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
 var T={ar:{new:"جديد",chat:"شات",img:"صور",hello:"اسألني أي حاجة",ph:"اكتب رسالتك",send:"ابعت",stop:"وقف",err:"حصل خطأ، جرب تاني.",rate:"استنى شوية وجرب تاني.",bri:"السطوع",con:"التباين",sat:"الألوان",blur:"تغبيش",gray:"أبيض وأسود",rot:"لف",flip:"اقلب",rst:"إعادة",dl:"تحميل",ai:"تعديل بالـ AI",str:"القوة",ainote:"تعديل الـ AI مجاني بس جودته متواضعة (512 بكسل) وبيترفع للسيرفر.",wait:"بيشتغل...",imgnote:"التعديل بيتم على موبايلك ومبيبعتش الصورة لأي حد."},
 en:{new:"New",chat:"Chat",img:"Images",hello:"Ask me anything",ph:"Type your message",send:"Send",stop:"Stop",err:"Something went wrong, try again.",rate:"Slow down and try again.",bri:"Brightness",con:"Contrast",sat:"Color",blur:"Blur",gray:"Grayscale",rot:"Rotate",flip:"Flip",rst:"Reset",dl:"Download",ai:"AI edit",str:"Strength",ainote:"AI edit is free but low quality (512px) and uploads the image to the server.",wait:"Working...",imgnote:"Editing happens on your phone. The image is not uploaded."}};
 var $=function(i){return document.getElementById(i)},S=localStorage;
+var dev=S.hdev;if(!dev){dev=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)+"abcdef0123456789");S.hdev=dev}
+function HD(){var o={"content-type":"application/json","x-hamo-device":dev};if(S.hcode)o["x-hamo-code"]=S.hcode;return o}
 var lang=S.hlang||"ar",theme=S.htheme||"dark",hist=[],busy=false,ctl=null;
 function ap(){document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";document.documentElement.dataset.theme=theme;
  $("lang").textContent=lang=="ar"?"EN":"عربي";$("theme").textContent=theme=="dark"?"☀":"☾";
  document.querySelectorAll("[data-i]").forEach(function(e){e.textContent=T[lang][e.dataset.i]});
  $("t").placeholder=T[lang].ph;if(busy)$("send").textContent=T[lang].stop}
+$("code").onclick=async function(){var ar=lang=="ar";if(S.hcode){alert(ar?"الكود شغال على الجهاز ده.":"Code is active on this device.");return}
+ var c=prompt(ar?"اكتب كود الدعوة:":"Enter invite code:");if(!c)return;
+ try{var r=await fetch("/api/redeem",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:c,device:dev})});
+  if(r.ok){S.hcode=c.trim().toUpperCase();alert(ar?"تمام، الكود اتفعّل.":"Code activated.")}
+  else{var j=await r.json().catch(function(){return{}});alert(j.error=="used"?(ar?"الكود ده مستخدم قبل كده.":"This code was already used."):j.error=="rate"?(ar?"استنى شوية وجرب تاني.":"Slow down."):(ar?"الكود غلط.":"Invalid code."))}
+ }catch(e){alert(ar?"حصل خطأ، جرب تاني.":"Something went wrong.")}};
 $("lang").onclick=function(){lang=lang=="ar"?"en":"ar";S.hlang=lang;ap()};
 $("theme").onclick=function(){theme=theme=="dark"?"light":"dark";S.htheme=theme;ap()};
 function esc(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
@@ -102,7 +111,7 @@ $("f").onsubmit=async function(e){e.preventDefault();
  if(busy){ctl&&ctl.abort();return}
  var q=$("t").value.trim();if(!q)return;$("t").value="";$("t").style.height="auto";
  hist.push({role:"user",content:q});add("user",q);var el=add("assistant","…"),acc="";busy=true;$("send").textContent=T[lang].stop;ctl=new AbortController();
- try{var r=await fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:$("model").value,messages:hist}),signal:ctl.signal});
+ try{var r=await fetch("/api/chat",{method:"POST",headers:HD(),body:JSON.stringify({model:$("model").value,messages:hist}),signal:ctl.signal});
   if(!r.ok){el.textContent=r.status==429?T[lang].rate:T[lang].err;hist.pop()}
   else{var rd=r.body.getReader(),dc=new TextDecoder(),b="";
    for(;;){var x=await rd.read();if(x.done)break;b+=dc.decode(x.value,{stream:true});var n;
@@ -125,7 +134,7 @@ $("dl").onclick=function(){if(!im)return;var a=document.createElement("a");a.dow
 $("ai").onclick=async function(){if(!im)return;var p=$("ap").value.trim();if(!p)return;var b=$("ai"),old=b.textContent;b.textContent=T[lang].wait;b.disabled=true;
  try{var c=document.createElement("canvas"),k=512/Math.max(im.naturalWidth,im.naturalHeight);c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.width-=c.width%8;c.height-=c.height%8;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
   var d=c.toDataURL("image/jpeg",0.9).split(",")[1];
-  var r=await fetch("/api/img",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt:p,image:d,width:c.width,height:c.height})});
+  var r=await fetch("/api/img",{method:"POST",headers:HD(),body:JSON.stringify({prompt:p,image:d,width:c.width,height:c.height})});
   if(!r.ok){alert(r.status==429?T[lang].rate:T[lang].err)}else{var jr=await r.json(),u="data:image/jpeg;base64,"+jr.image,i=new Image();i.onload=function(){im=i;rotn=0;flp=false;gr=false;draw()};i.src=u}
  }catch(e){alert(T[lang].err)}b.textContent=old;b.disabled=false};
 ap();
