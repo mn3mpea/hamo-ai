@@ -18,6 +18,23 @@ function json(o, s = 200) {
 function available(env) {
   return MODELS.filter(m => m.provider !== "gemini" || env.GEMINI_API_KEY).map(({ id, name }) => ({ id, name }));
 }
+async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+const okDev = d => typeof d === "string" && /^[A-Za-z0-9-]{16,64}$/.test(d);
+async function vip(req, env) {
+  try {
+    if (!env.HAMO_CODES) return false;
+    const c = (req.headers.get("x-hamo-code") || "").trim().toUpperCase(), d = req.headers.get("x-hamo-device") || "";
+    if (!c || c.length > 40 || !okDev(d)) return false;
+    return (await env.HAMO_CODES.get(await sha(c))) === d;
+  } catch (e) { return false; }
+}
+const tries = new Map();
+function triedTooMuch(ip) {
+  const now = Date.now(), w = (tries.get(ip) || []).filter(t => now - t < 60000);
+  w.push(now); tries.set(ip, w);
+  if (tries.size > 5000) tries.clear();
+  return w.length > 8;
+}
 function limited(ip) {
   const now = Date.now(), w = (hits.get(ip) || []).filter(t => now - t < 60000);
   w.push(now); hits.set(ip, w);
@@ -60,9 +77,23 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/googlebe9d58949c886ec9.html") return new Response("google-site-verification: googlebe9d58949c886ec9.html", { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/api/models") return json({ models: available(env) });
+    if (url.pathname === "/api/redeem" && req.method === "POST") {
+      const ip = req.headers.get("cf-connecting-ip") || "x";
+      if (triedTooMuch(ip)) return json({ error: "rate" }, 429);
+      let b;
+      try { b = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
+      const c = String(b.code || "").trim().toUpperCase(), d = b.device;
+      if (!c || c.length > 40 || !okDev(d) || !env.HAMO_CODES) return json({ error: "invalid" }, 400);
+      const key = await sha(c), cur = await env.HAMO_CODES.get(key);
+      if (cur === null) return json({ error: "invalid" }, 400);
+      if (cur === d) return json({ ok: true });
+      if (cur !== "unused") return json({ error: "used" }, 409);
+      await env.HAMO_CODES.put(key, d);
+      return json({ ok: true });
+    }
     if (url.pathname === "/api/chat" && req.method === "POST") {
       const ip = req.headers.get("cf-connecting-ip") || "x";
-      if (limited(ip)) return json({ error: "rate" }, 429);
+      if (!(await vip(req, env)) && limited(ip)) return json({ error: "rate" }, 429);
       let body;
       try { body = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
       const model = available(env).find(m => m.id === body.model);
@@ -92,7 +123,7 @@ export default {
     }
     if (url.pathname === "/api/img" && req.method === "POST") {
       const ip = req.headers.get("cf-connecting-ip") || "x";
-      if (limited(ip)) return json({ error: "rate" }, 429);
+      if (!(await vip(req, env)) && limited(ip)) return json({ error: "rate" }, 429);
       try {
         const b = await req.json();
         const bin = Uint8Array.from(atob(String(b.image || "")), c => c.charCodeAt(0));
