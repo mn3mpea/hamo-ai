@@ -36,7 +36,7 @@ main{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10
 .empty{margin:auto;text-align:center;color:var(--mut)}
 .empty b{display:block;font-size:44px;color:var(--fg);letter-spacing:1px}
 .tabs .lnk{margin-inline-start:auto;border:0;background:none;color:var(--mut);font-size:12px;padding:0 4px;text-decoration:underline;text-underline-offset:2px}.tabs .lnk:hover{color:var(--fg)}
-#hv{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}#hv[hidden]{display:none}
+#hv{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}#hv[hidden]{display:none}#lg{display:flex;align-items:center;justify-content:center}#lg[hidden]{display:none}
 #hv .it{display:block;width:100%;text-align:start;margin:8px 0;padding:12px;background:var(--card)}#hv .it small{display:block;color:var(--mut);margin-top:2px}
 #ov{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
 #ov[hidden],#own[hidden]{display:none}
@@ -89,7 +89,8 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <button id="send" type="submit" data-i="send">ابعت</button>
 </form>
 <div id="ov" hidden><h2 id="ovt"></h2><div id="ovb"></div><div class="bar"><button id="ex"></button><button id="cl"></button><button id="ovx"></button></div></div>
-<div id="hv" hidden><div class="bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="hnew" style="padding:9px 14px"></button><button id="hx" style="padding:9px 14px"></button></div><div id="hl"></div></div>
+<div id="lg" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);padding:20px;text-align:center"><div style="max-width:380px"><div style="font-size:44px;font-weight:700">Hamo</div><h2 id="lgt"></h2><p id="lgd" class="note"></p><a id="lgb" href="/auth/login" style="display:block;padding:12px;border-radius:10px;background:var(--fg);color:var(--bg);text-decoration:none;font-weight:700;margin:14px 0"></a><a id="lgp" href="/privacy" class="note"></a></div></div>
+<div id="hv" hidden><div class="bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="hnew" style="padding:9px 14px"></button><button id="hx" style="padding:9px 14px"></button><button id="hex" style="padding:9px 14px"></button><button id="hout" style="padding:9px 14px"></button></div><div id="hl"></div></div>
 <script>
 var T={ar:{hs:"سجل",hnew:"محادثة جديدة",hx:"قفل",hnone:"مفيش محادثات محفوظة",clr:"مسح المحادثات",new:"جديد",chat:"شات",img:"صور",hello:"اسألني أي حاجة",ph:"اكتب رسالتك",send:"ابعت",stop:"وقف",err:"حصل خطأ، جرب تاني.",rate:"استنى شوية وجرب تاني.",bri:"السطوع",con:"التباين",sat:"الألوان",blur:"تغبيش",gray:"أبيض وأسود",rot:"لف",flip:"اقلب",rst:"إعادة",dl:"تحميل",ai:"تعديل بالـ AI",str:"القوة",ainote:"تعديل الـ AI مجاني بس جودته متواضعة (512 بكسل) وبيترفع للسيرفر.",wait:"بيشتغل...",imgnote:"التعديل بيتم على موبايلك ومبيبعتش الصورة لأي حد."},
 en:{hs:"History",hnew:"New chat",hx:"Close",hnone:"No saved chats",clr:"Clear chats",new:"New",chat:"Chat",img:"Images",hello:"Ask me anything",ph:"Type your message",send:"Send",stop:"Stop",err:"Something went wrong, try again.",rate:"Slow down and try again.",bri:"Brightness",con:"Contrast",sat:"Color",blur:"Blur",gray:"Grayscale",rot:"Rotate",flip:"Flip",rst:"Reset",dl:"Download",ai:"AI edit",str:"Strength",ainote:"AI edit is free but low quality (512px) and uploads the image to the server.",wait:"Working...",imgnote:"Editing happens on your phone. The image is not uploaded."}};
@@ -97,8 +98,9 @@ var $=function(i){return document.getElementById(i)},S=localStorage;
 var dev=S.hdev;if(!dev){dev=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)+"abcdef0123456789");S.hdev=dev}
 function HD(){var o={"content-type":"application/json","x-hamo-device":dev};if(S.hcode)o["x-hamo-code"]=S.hcode;return o}
 var cid=null;
-function convs(){try{return JSON.parse(S.hconv||"[]")}catch(e){return[]}}
-function saveConv(){var a=convs(),o={id:cid||(cid=String(Date.now())),ts:Date.now(),model:$("model").value,msgs:hist.slice()},k=a.findIndex(function(x){return x.id==o.id});if(k>=0)a[k]=o;else a.push(o);try{S.hconv=JSON.stringify(a.slice(-100))}catch(e){}}
+var CV=[];function convs(){return CV}
+function api(m,u,b){return fetch(u,{method:m,headers:HD(),body:b?JSON.stringify(b):undefined}).then(function(r){if(r.status==401){showLogin();throw 0}return r})}
+function saveConv(){var o={id:cid||(cid=String(Date.now())),ts:Date.now(),model:$("model").value,msgs:hist.slice()},k=CV.findIndex(function(x){return x.id==o.id});if(k>=0)CV[k]=o;else CV.push(o);CV=CV.slice(-100);api("PUT","/api/convs",o).catch(function(){})}
 function restore(){var a=convs();if(!a.length)return;var c=a[a.length-1];if(!c.msgs||!c.msgs.length)return;cid=c.id;hist=c.msgs.slice();hist.forEach(function(m){add(m.role,m.content)})}
 var lang=S.hlang||"ar",theme=S.htheme||"dark",hist=[],busy=false,ctl=null;
 function ap(){document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";document.documentElement.dataset.theme=theme;
@@ -106,14 +108,14 @@ function ap(){document.documentElement.lang=lang;document.documentElement.dir=la
  document.querySelectorAll("[data-i]").forEach(function(e){e.textContent=T[lang][e.dataset.i]});
  $("t").placeholder=T[lang].ph;if(busy)$("send").textContent=T[lang].stop}
 function ownUI(){$("own").hidden=!S.hown}
-$("own").onclick=async function(){var ar=lang=="ar",T2=ar?{t:"لوحة المالك",v:"زيارات النهاردة",m:"رسائل النهاردة",u:"الموديلات النهاردة",w:"آخر 7 أيام",ex:"تصدير المحادثات",cl:"مسح المحادثات",x:"قفل",sure:"تمسح كل المحادثات المحفوظة على الجهاز ده؟",er:"تعذر تحميل الإحصائيات",none:"لسه مفيش"}:{t:"Owner panel",v:"Visits today",m:"Messages today",u:"Models today",w:"Last 7 days",ex:"Export chats",cl:"Clear chats",x:"Close",sure:"Delete all saved chats on this device?",er:"Could not load stats",none:"None yet"};
+$("own").onclick=async function(){var ar=lang=="ar",T2=ar?{t:"لوحة المالك",v:"زيارات النهاردة",m:"رسائل النهاردة",u:"الموديلات النهاردة",w:"آخر 7 أيام",ex:"تصدير المحادثات",cl:"مسح المحادثات",x:"قفل",sure:"تمسح كل محادثاتك المحفوظة على حسابك؟",er:"تعذر تحميل الإحصائيات",none:"لسه مفيش"}:{t:"Owner panel",v:"Visits today",m:"Messages today",u:"Models today",w:"Last 7 days",ex:"Export chats",cl:"Clear chats",x:"Close",sure:"Delete all your chats saved on your account?",er:"Could not load stats",none:"None yet"};
  $("ovt").textContent=T2.t;$("ex").textContent=T2.ex;$("cl").textContent=T2.cl;$("ovx").textContent=T2.x;$("ov").hidden=false;$("ovb").textContent="…";
  try{var r=await fetch("/api/stats",{headers:HD()});if(!r.ok)throw 0;var j=await r.json();
   var mk=function(o){var s="",ks=Object.keys(o.models).sort(function(a,b){return o.models[b]-o.models[a]});return ks.length?ks.map(function(k){return'<div class="m"><span dir="auto">'+k.replace(/[<>&]/g,"")+'</span><span>'+o.models[k]+'</span></div>'}).join(""):'<div class="m">'+T2.none+'</div>'};
   $("ovb").innerHTML='<div class="st">'+T2.v+'<b>'+j.today.visits+'</b></div><div class="st">'+T2.m+'<b>'+j.today.messages+'</b></div><div class="st">'+T2.u+mk(j.today)+'</div><div class="st">'+T2.w+'<div class="m"><span>'+T2.v+'</span><span>'+j.week.visits+'</span></div><div class="m"><span>'+T2.m+'</span><span>'+j.week.messages+'</span></div>'+mk(j.week)+'</div>'}catch(e){$("ovb").textContent=T2.er}
  $("ovx").onclick=function(){$("ov").hidden=true};
  $("ex").onclick=function(){var a=document.createElement("a");a.download="hamo-chats.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(convs(),null,1)],{type:"application/json"}));a.click()};
- $("cl").onclick=function(){if(confirm(T2.sure)){delete S.hconv;cid=null}}};
+ $("cl").onclick=function(){if(confirm(T2.sure)){CV=[];cid=null;api("DELETE","/api/convs").catch(function(){})}}};
 $("code").onclick=async function(){var ar=lang=="ar";if(S.hcode){alert(ar?"الكود شغال على الجهاز ده.":"Code is active on this device.");return}
  var c=prompt(ar?"اكتب كود الدعوة:":"Enter invite code:");if(!c)return;
  try{var r=await fetch("/api/redeem",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:c,device:dev})});
@@ -126,17 +128,17 @@ function esc(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&l
 function md(s){var p=s.split("```"),o="";for(var i=0;i<p.length;i++){if(i%2){o+="<pre><code>"+esc(p[i].replace(/^\w*\n/,""))+"</code></pre>"}else{o+=esc(p[i]).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>")}}return o}
 function add(role,txt){$("empty")&&($("empty").remove());var d=document.createElement("div");d.className="msg "+(role=="user"?"u":"a");if(role=="user")d.textContent=txt;else d.innerHTML=md(txt);$("chat").appendChild(d);$("chat").scrollTop=1e9;return d}
 function openConv(c){if(ctl)ctl.abort();$("tChat").onclick();$("chat").innerHTML="";cid=c.id;hist=c.msgs.slice();hist.forEach(function(m){add(m.role,m.content)});$("hv").hidden=true}
-$("hs").onclick=function(){var a=convs().filter(function(c){return c.msgs&&c.msgs.length}).reverse(),L=$("hl");L.innerHTML="";$("hnew").textContent=T[lang].hnew;$("hx").textContent=T[lang].hx;
+$("hs").onclick=function(){var a=convs().filter(function(c){return c.msgs&&c.msgs.length}).reverse(),L=$("hl");L.innerHTML="";$("hnew").textContent=T[lang].hnew;$("hx").textContent=T[lang].hx;$("hex").textContent=LG[lang].ex;$("hout").textContent=LG[lang].out;
  if(!a.length){var p=document.createElement("p");p.style.color="var(--mut)";p.textContent=T[lang].hnone;L.appendChild(p)}
  a.forEach(function(c){var f=c.msgs.find(function(m){return m.role=="user"}),t=(f?f.content:"").replace(/\s+/g," ").slice(0,70)||"…",b=document.createElement("button"),d=document.createElement("small");b.className="it";b.textContent=t;b.setAttribute("dir","auto");d.textContent=new Date(c.ts).toLocaleString(lang=="ar"?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});b.appendChild(d);b.onclick=function(){openConv(c)};L.appendChild(b)});
  $("hv").hidden=false};
 $("hx").onclick=function(){$("hv").hidden=true};
 $("hnew").onclick=function(){$("hv").hidden=true;$("tChat").onclick();$("new").onclick()};
-$("clr").onclick=function(){if(!confirm(lang=="ar"?"تمسح كل المحادثات المحفوظة على الجهاز ده؟":"Delete all saved chats on this device?"))return;if(ctl)ctl.abort();delete S.hconv;$("new").onclick()};
+$("clr").onclick=function(){if(!confirm(lang=="ar"?"تمسح كل المحادثات المحفوظة على الجهاز ده؟":"Delete all saved chats on this device?"))return;if(ctl)ctl.abort();CV=[];api("DELETE","/api/convs").catch(function(){});$("new").onclick()};
 $("new").onclick=function(){if(ctl)ctl.abort();hist=[];cid=null;$("chat").innerHTML='<div class="empty" id="empty"><b>Hamo</b><span data-i="hello"></span></div>';ap()};
 $("tChat").onclick=function(){$("chat").style.display="";$("f").style.display="";$("img").style.display="none";$("tChat").className="on";$("tImg").className=""};
 $("tImg").onclick=function(){$("chat").style.display="none";$("f").style.display="none";$("img").style.display="flex";$("tImg").className="on";$("tChat").className=""};
-fetch("/api/models").then(function(r){return r.json()}).then(function(j){var s=$("model");j.models.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.name;s.appendChild(o)});if(S.hmodel)s.value=S.hmodel;if(!s.value&&s.options.length)s.selectedIndex=0}).catch(function(){});
+function loadModels(){fetch("/api/models").then(function(r){return r.json()}).then(function(j){var s=$("model");j.models.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.name;s.appendChild(o)});if(S.hmodel)s.value=S.hmodel;if(!s.value&&s.options.length)s.selectedIndex=0}).catch(function(){});}
 $("model").onchange=function(){S.hmodel=$("model").value};
 $("t").addEventListener("input",function(){this.style.height="auto";this.style.height=Math.min(this.scrollHeight,140)+"px"});
 $("f").onsubmit=async function(e){e.preventDefault();
@@ -169,7 +171,14 @@ $("ai").onclick=async function(){if(!im)return;var p=$("ap").value.trim();if(!p)
   var r=await fetch("/api/img",{method:"POST",headers:HD(),body:JSON.stringify({prompt:p,image:d,width:c.width,height:c.height})});
   if(!r.ok){alert(r.status==429?T[lang].rate:T[lang].err)}else{var jr=await r.json(),u="data:image/jpeg;base64,"+jr.image,i=new Image();i.onload=function(){im=i;rotn=0;flp=false;gr=false;draw()};i.src=u}
  }catch(e){alert(T[lang].err)}b.textContent=old;b.disabled=false};
-ap();ownUI();restore();
+ap();ownUI();
+var LG={ar:{t:"سجّل دخولك علشان تبدأ",b:"الدخول بحساب Google",d:"محادثاتك بتتحفظ على حسابك في سيرفر الموقع علشان تلاقيها على أي جهاز. تقدر تصدّرها أو تمسحها في أي وقت.",p:"سياسة الخصوصية",ex:"تصدير",out:"خروج"},en:{t:"Sign in to start",b:"Sign in with Google",d:"Your chats are stored on your account on the site's server so they follow you across devices. You can export or delete them anytime.",p:"Privacy policy",ex:"Export",out:"Sign out"}};
+function showLogin(){var l=LG[lang];$("lgt").textContent=l.t;$("lgb").textContent=l.b;$("lgd").textContent=l.d;$("lgp").textContent=l.p;$("lg").hidden=false}
+$("hex").textContent="";$("hout").textContent="";
+$("hex").onclick=function(){var a=document.createElement("a");a.download="hamo-chats.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(CV,null,1)],{type:"application/json"}));a.click()};
+$("hout").onclick=function(){location.href="/auth/logout"};
+fetch("/api/me",{headers:HD()}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(){delete S.hconv;return api("GET","/api/convs").then(function(r){return r.json()})}).then(function(j){CV=j.convs||[];loadModels();restore()}).catch(function(){showLogin()});
+
 if(!sessionStorage.hv){sessionStorage.hv=1;fetch("/api/hit",{method:"POST"}).catch(function(){})}
 </script>
 <script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));</script>
