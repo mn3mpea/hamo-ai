@@ -36,6 +36,45 @@ function cairoDay(t) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Afri
 function stat(env, ctx, kind, model) {
   try { if (!env.STATS) return; const st = env.STATS.get(env.STATS.idFromName("main")); const p = st.fetch("https://s/add?day=" + cairoDay() + "&kind=" + kind + "&model=" + encodeURIComponent(model || "")); if (ctx && ctx.waitUntil) ctx.waitUntil(p); } catch (e) {}
 }
+
+const enc8 = new TextEncoder();
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function hmacKey(env) { return crypto.subtle.importKey("raw", enc8.encode(env.SESSION_SECRET || "x"), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]); }
+async function signSess(env, o) { const p = b64u(enc8.encode(JSON.stringify(o))); const s = await crypto.subtle.sign("HMAC", await hmacKey(env), enc8.encode(p)); return p + "." + b64u(s); }
+function getCookie(req, n) { const m = (req.headers.get("cookie") || "").match(new RegExp("(?:^|; )" + n + "=([^;]+)")); return m ? m[1] : ""; }
+async function session(req, env) {
+  try {
+    if (!env.SESSION_SECRET) return null;
+    const c = getCookie(req, "hs"); if (!c) return null;
+    const [p, s] = c.split("."); if (!p || !s) return null;
+    if (!(await crypto.subtle.verify("HMAC", await hmacKey(env), unb64u(s), enc8.encode(p)))) return null;
+    const o = JSON.parse(new TextDecoder().decode(unb64u(p)));
+    if (!o.sub || o.exp < Date.now()) return null;
+    return o;
+  } catch (e) { return null; }
+}
+const REDIR = "https://hamo.mn3m.workers.dev/auth/callback";
+const ck = (n, v, age) => n + "=" + v + "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" + age;
+export class Chats {
+  constructor(state) {
+    this.sql = state.storage.sql;
+    this.sql.exec("CREATE TABLE IF NOT EXISTS c (id TEXT PRIMARY KEY, ts INTEGER, model TEXT, msgs TEXT)");
+  }
+  async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/list") return json({ convs: this.sql.exec("SELECT id, ts, model, msgs FROM c ORDER BY ts ASC").toArray().map(r => ({ id: r.id, ts: r.ts, model: r.model, msgs: JSON.parse(r.msgs) })) });
+    if (u.pathname === "/put") {
+      const o = await req.json();
+      this.sql.exec("INSERT OR REPLACE INTO c (id, ts, model, msgs) VALUES (?, ?, ?, ?)", o.id, o.ts, o.model, JSON.stringify(o.msgs));
+      this.sql.exec("DELETE FROM c WHERE id NOT IN (SELECT id FROM c ORDER BY ts DESC LIMIT 100)");
+      return json({ ok: true });
+    }
+    if (u.pathname === "/del") { this.sql.exec("DELETE FROM c WHERE id = ?", u.searchParams.get("id") || ""); return json({ ok: true }); }
+    if (u.pathname === "/delall") { this.sql.exec("DELETE FROM c"); return json({ ok: true }); }
+    return json({ error: "no" }, 404);
+  }
+}
 export class Stats {
   constructor(state) {
     this.sql = state.storage.sql;
@@ -99,7 +138,6 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === "/googlebe9d58949c886ec9.html") return new Response("google-site-verification: googlebe9d58949c886ec9.html", { headers: { "content-type": "text/html; charset=utf-8" } });
-    if (url.pathname === "/api/models") return json({ models: available(env) });
     if (url.pathname === "/api/redeem" && req.method === "POST") {
       const ip = req.headers.get("cf-connecting-ip") || "x";
       if (triedTooMuch(ip)) return json({ error: "rate" }, 429);
@@ -115,7 +153,51 @@ export default {
       await env.HAMO_CODES.put(key, d);
       return json({ ok: true, owner: isOwner });
     }
+    if (url.pathname === "/auth/login") {
+      if (!env.GOOGLE_CLIENT_ID) return new Response("not configured", { status: 503 });
+      const st = b64u(crypto.getRandomValues(new Uint8Array(16)));
+      const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: REDIR, response_type: "code", scope: "openid email profile", state: st, prompt: "select_account" });
+      return new Response(null, { status: 302, headers: { location: "https://accounts.google.com/o/oauth2/v2/auth?" + q, "set-cookie": ck("hst", st, 600), "cache-control": "no-store" } });
+    }
+    if (url.pathname === "/auth/callback") {
+      const bad = () => new Response(null, { status: 302, headers: { location: "/?auth=fail", "set-cookie": ck("hst", "", 0) } });
+      const code = url.searchParams.get("code"), st = url.searchParams.get("state");
+      if (!code || !st || st !== getCookie(req, "hst") || !env.GOOGLE_CLIENT_SECRET) return bad();
+      try {
+        const tr = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: REDIR, grant_type: "authorization_code" }) });
+        if (!tr.ok) return bad();
+        const tk = await tr.json();
+        const ur = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { authorization: "Bearer " + tk.access_token } });
+        if (!ur.ok) return bad();
+        const u = await ur.json();
+        if (!u.sub) return bad();
+        const tok = await signSess(env, { sub: String(u.sub), email: String(u.email || "").slice(0, 120), name: String(u.name || "").slice(0, 80), exp: Date.now() + 30 * 864e5 });
+        const h = new Headers({ location: "/", "cache-control": "no-store" });
+        h.append("set-cookie", ck("hs", tok, 30 * 86400)); h.append("set-cookie", ck("hst", "", 0));
+        return new Response(null, { status: 302, headers: h });
+      } catch (e) { return bad(); }
+    }
+    if (url.pathname === "/auth/logout") return new Response(null, { status: 302, headers: { location: "/", "set-cookie": ck("hs", "", 0) } });
     if (url.pathname === "/api/hit" && req.method === "POST") { stat(env, ctx, "visit", ""); return json({ ok: true }); }
+    if (url.pathname.startsWith("/api/")) {
+      const me = await session(req, env);
+      if (!me) return json({ error: "auth" }, 401);
+      req.me = me;
+      if (url.pathname === "/api/models") return json({ models: available(env) });
+      if (url.pathname === "/api/me") return json({ email: me.email, name: me.name });
+      if (url.pathname.startsWith("/api/convs")) {
+        const d = env.CHATS.get(env.CHATS.idFromName(me.sub));
+        if (url.pathname === "/api/convs" && req.method === "GET") return d.fetch("https://c/list");
+        if (url.pathname === "/api/convs" && req.method === "PUT") {
+          let o; try { o = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
+          if (!o || typeof o.id !== "string" || o.id.length > 40 || !Array.isArray(o.msgs)) return json({ error: "bad" }, 400);
+          const msgs = o.msgs.slice(-200).filter(m => m && typeof m.content === "string" && (m.role === "user" || m.role === "assistant")).map(m => ({ role: m.role, content: m.content.slice(0, 20000) }));
+          return d.fetch("https://c/put", { method: "POST", body: JSON.stringify({ id: o.id, ts: Number(o.ts) || Date.now(), model: String(o.model || "").slice(0, 80), msgs }) });
+        }
+        if (url.pathname === "/api/convs" && req.method === "DELETE") return d.fetch("https://c/" + (url.searchParams.get("id") ? "del?id=" + encodeURIComponent(url.searchParams.get("id")) : "delall"));
+        return json({ error: "no" }, 404);
+      }
+    }
     if (url.pathname === "/api/stats" && req.method === "GET") {
       if ((await role(req, env)) !== "owner" || !env.STATS) return json({ error: "no" }, 403);
       const today = cairoDay(), since = cairoDay(new Date(Date.now() - 6 * 864e5));
