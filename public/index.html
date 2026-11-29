@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hamo | شات ذكاء اصطناعي مجاني</title>
+<meta name="description" content="Hamo: شات ذكاء اصطناعي مجاني بأكتر من موديل (Llama, Gemma, Mistral, Qwen, Gemini) وتعديل صور. مفتوح المصدر.">
+<meta property="og:title" content="Hamo">
+<meta property="og:description" content="شات ذكاء اصطناعي مجاني بأكتر من موديل وتعديل صور.">
+<link rel="canonical" href="https://hamo.mn3m.workers.dev/">
+<meta name="theme-color" content="#000000">
+<style>
+:root{--bg:#fff;--fg:#000;--mut:#666;--line:#ddd;--card:#f3f3f3;--ubg:#000;--ufg:#fff}
+[data-theme=dark]{--bg:#000;--fg:#fff;--mut:#9a9a9a;--line:#2a2a2a;--card:#111;--ubg:#fff;--ufg:#000}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;max-width:100vw;overflow-x:hidden}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);padding-top:max(10px,env(safe-area-inset-top))}
+h1{font-size:22px;margin:0;letter-spacing:.5px;flex:1;min-width:0}
+button,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px}
+button{padding:7px 12px;cursor:pointer}
+button:active{opacity:.6}
+select{padding:7px 8px;flex:1 1 100%;order:5;min-width:0}
+.tabs{display:flex;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.tabs button.on{background:var(--fg);color:var(--bg)}
+main{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.u{align-self:flex-start;background:var(--ubg);color:var(--ufg)}
+.a{align-self:flex-end;background:var(--card);border:1px solid var(--line)}
+.msg pre{direction:ltr;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;overflow:auto;margin:6px 0;white-space:pre}
+.msg code{direction:ltr;unicode-bidi:embed;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.empty{margin:auto;text-align:center;color:var(--mut)}
+.empty b{display:block;font-size:44px;color:var(--fg);letter-spacing:1px}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);padding-bottom:max(10px,env(safe-area-inset-bottom))}
+textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
+#send{background:var(--fg);color:var(--bg);font-weight:700;padding:0 18px}
+#img{display:none;overflow:auto;padding:12px;flex:1;gap:12px;flex-direction:column}
+#img canvas{max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row label{min-width:80px;color:var(--mut)}
+.row input[type=range]{flex:1;min-width:140px;accent-color:var(--fg)}
+.note{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hamo</h1>
+  <select id="model" aria-label="model"></select>
+  <button id="theme" aria-label="theme">☾</button>
+  <button id="lang" aria-label="language">EN</button>
+  <button id="new" data-i="new">جديد</button>
+</header>
+<div class="tabs"><button id="tChat" class="on" data-i="chat">شات</button><button id="tImg" data-i="img">صور</button></div>
+<main id="chat"><div class="empty" id="empty"><b>Hamo</b><span data-i="hello">اسألني أي حاجة</span></div></main>
+<section id="img">
+  <input type="file" id="file" accept="image/*">
+  <canvas id="cv" width="300" height="200"></canvas>
+  <div class="row"><label data-i="bri">السطوع</label><input id="bri" type="range" min="30" max="200" value="100"></div>
+  <div class="row"><label data-i="con">التباين</label><input id="con" type="range" min="30" max="200" value="100"></div>
+  <div class="row"><label data-i="sat">الألوان</label><input id="sat" type="range" min="0" max="250" value="100"></div>
+  <div class="row"><label data-i="blur">تغبيش</label><input id="blur" type="range" min="0" max="10" value="0"></div>
+  <div class="row">
+    <button id="gray" data-i="gray">أبيض وأسود</button>
+    <button id="rot" data-i="rot">لف</button>
+    <button id="flip" data-i="flip">اقلب</button>
+    <button id="rst" data-i="rst">إعادة</button>
+    <button id="dl" data-i="dl">تحميل</button>
+  </div>
+  <div class="row"><input id="ap" type="text" placeholder="AI: وصف التعديل (بالإنجليزي أحسن)" style="flex:1;min-width:160px;padding:9px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px"><button id="ai" data-i="ai">تعديل بالـ AI</button></div>
+  <div class="note" id="ainote" data-i="ainote">تعديل الـ AI مجاني بس جودته متواضعة (512 بكسل) وبيترفع للسيرفر.</div>
+  <div class="note" data-i="imgnote">التعديل بيتم على موبايلك ومبيبعتش الصورة لأي حد.</div>
+</section>
+<form id="f">
+  <textarea id="t" rows="1" placeholder="اكتب رسالتك" data-ph="ph"></textarea>
+  <button id="send" type="submit" data-i="send">ابعت</button>
+</form>
+<script>
+var T={ar:{new:"جديد",chat:"شات",img:"صور",hello:"اسألني أي حاجة",ph:"اكتب رسالتك",send:"ابعت",stop:"وقف",err:"حصل خطأ، جرب تاني.",rate:"استنى شوية وجرب تاني.",bri:"السطوع",con:"التباين",sat:"الألوان",blur:"تغبيش",gray:"أبيض وأسود",rot:"لف",flip:"اقلب",rst:"إعادة",dl:"تحميل",ai:"تعديل بالـ AI",str:"القوة",ainote:"تعديل الـ AI مجاني بس جودته متواضعة (512 بكسل) وبيترفع للسيرفر.",wait:"بيشتغل...",imgnote:"التعديل بيتم على موبايلك ومبيبعتش الصورة لأي حد."},
+en:{new:"New",chat:"Chat",img:"Images",hello:"Ask me anything",ph:"Type your message",send:"Send",stop:"Stop",err:"Something went wrong, try again.",rate:"Slow down and try again.",bri:"Brightness",con:"Contrast",sat:"Color",blur:"Blur",gray:"Grayscale",rot:"Rotate",flip:"Flip",rst:"Reset",dl:"Download",ai:"AI edit",str:"Strength",ainote:"AI edit is free but low quality (512px) and uploads the image to the server.",wait:"Working...",imgnote:"Editing happens on your phone. The image is not uploaded."}};
+var $=function(i){return document.getElementById(i)},S=localStorage;
+var lang=S.hlang||"ar",theme=S.htheme||"dark",hist=[],busy=false,ctl=null;
+function ap(){document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";document.documentElement.dataset.theme=theme;
+ $("lang").textContent=lang=="ar"?"EN":"عربي";$("theme").textContent=theme=="dark"?"☀":"☾";
+ document.querySelectorAll("[data-i]").forEach(function(e){e.textContent=T[lang][e.dataset.i]});
+ $("t").placeholder=T[lang].ph;if(busy)$("send").textContent=T[lang].stop}
+$("lang").onclick=function(){lang=lang=="ar"?"en":"ar";S.hlang=lang;ap()};
+$("theme").onclick=function(){theme=theme=="dark"?"light":"dark";S.htheme=theme;ap()};
+function esc(s){return s.replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+function md(s){var p=s.split("```"),o="";for(var i=0;i<p.length;i++){if(i%2){o+="<pre><code>"+esc(p[i].replace(/^\w*\n/,""))+"</code></pre>"}else{o+=esc(p[i]).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>")}}return o}
+function add(role,txt){$("empty")&&($("empty").remove());var d=document.createElement("div");d.className="msg "+(role=="user"?"u":"a");if(role=="user")d.textContent=txt;else d.innerHTML=md(txt);$("chat").appendChild(d);$("chat").scrollTop=1e9;return d}
+$("new").onclick=function(){if(ctl)ctl.abort();hist=[];$("chat").innerHTML='<div class="empty" id="empty"><b>Hamo</b><span data-i="hello"></span></div>';ap()};
+$("tChat").onclick=function(){$("chat").style.display="";$("f").style.display="";$("img").style.display="none";$("tChat").className="on";$("tImg").className=""};
+$("tImg").onclick=function(){$("chat").style.display="none";$("f").style.display="none";$("img").style.display="flex";$("tImg").className="on";$("tChat").className=""};
+fetch("/api/models").then(function(r){return r.json()}).then(function(j){var s=$("model");j.models.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.name;s.appendChild(o)});if(S.hmodel)s.value=S.hmodel;if(!s.value&&s.options.length)s.selectedIndex=0}).catch(function(){});
+$("model").onchange=function(){S.hmodel=$("model").value};
+$("t").addEventListener("input",function(){this.style.height="auto";this.style.height=Math.min(this.scrollHeight,140)+"px"});
+$("f").onsubmit=async function(e){e.preventDefault();
+ if(busy){ctl&&ctl.abort();return}
+ var q=$("t").value.trim();if(!q)return;$("t").value="";$("t").style.height="auto";
+ hist.push({role:"user",content:q});add("user",q);var el=add("assistant","…"),acc="";busy=true;$("send").textContent=T[lang].stop;ctl=new AbortController();
+ try{var r=await fetch("/api/chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({model:$("model").value,messages:hist}),signal:ctl.signal});
+  if(!r.ok){el.textContent=r.status==429?T[lang].rate:T[lang].err;hist.pop()}
+  else{var rd=r.body.getReader(),dc=new TextDecoder(),b="";
+   for(;;){var x=await rd.read();if(x.done)break;b+=dc.decode(x.value,{stream:true});var n;
+    while((n=b.indexOf("\n"))>=0){var ln=b.slice(0,n).trim();b=b.slice(n+1);if(ln.indexOf("data:")!==0)continue;var d=ln.slice(5).trim();if(d=="[DONE]")continue;try{var jj=JSON.parse(d),t=jj.response!==undefined?jj.response:(jj.choices&&jj.choices[0]&&jj.choices[0].delta&&jj.choices[0].delta.content);if(t){acc+=t;el.innerHTML=md(acc);$("chat").scrollTop=1e9}}catch(_){}}}
+   if(acc)hist.push({role:"assistant",content:acc});else{el.textContent=T[lang].err;hist.pop()}}
+ }catch(err){if(acc)hist.push({role:"assistant",content:acc});else{el.textContent=T[lang].err;hist.pop()}}
+ busy=false;ctl=null;ap()};
+$("t").addEventListener("keydown",function(e){if(e.key=="Enter"&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){e.preventDefault();$("f").requestSubmit()}});
+/* image editor */
+var im=null,rotn=0,flp=false,gr=false,cv=$("cv"),cx=cv.getContext("2d");
+function draw(){if(!im)return;var w=im.naturalWidth,h=im.naturalHeight,m=Math.max(w,h),k=m>1600?1600/m:1;w=Math.round(w*k);h=Math.round(h*k);
+ var sw=rotn%2==1;cv.width=sw?h:w;cv.height=sw?w:h;
+ cx.save();cx.filter="brightness("+$("bri").value+"%) contrast("+$("con").value+"%) saturate("+$("sat").value+"%) blur("+$("blur").value+"px)"+(gr?" grayscale(1)":"");
+ cx.translate(cv.width/2,cv.height/2);cx.rotate(rotn*Math.PI/2);if(flp)cx.scale(-1,1);cx.drawImage(im,-w/2,-h/2,w,h);cx.restore()}
+$("file").onchange=function(){var f=this.files[0];if(!f)return;var i=new Image();i.onload=function(){im=i;rotn=0;flp=false;gr=false;draw()};i.src=URL.createObjectURL(f)};
+["bri","con","sat","blur"].forEach(function(i){$(i).oninput=draw});
+$("gray").onclick=function(){gr=!gr;draw()};$("rot").onclick=function(){rotn=(rotn+1)%4;draw()};$("flip").onclick=function(){flp=!flp;draw()};
+$("rst").onclick=function(){$("bri").value=100;$("con").value=100;$("sat").value=100;$("blur").value=0;rotn=0;flp=false;gr=false;draw()};
+$("dl").onclick=function(){if(!im)return;var a=document.createElement("a");a.download="hamo.png";a.href=cv.toDataURL("image/png");a.click()};
+$("ai").onclick=async function(){if(!im)return;var p=$("ap").value.trim();if(!p)return;var b=$("ai"),old=b.textContent;b.textContent=T[lang].wait;b.disabled=true;
+ try{var c=document.createElement("canvas"),k=512/Math.max(im.naturalWidth,im.naturalHeight);c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.width-=c.width%8;c.height-=c.height%8;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+  var d=c.toDataURL("image/jpeg",0.9).split(",")[1];
+  var r=await fetch("/api/img",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt:p,image:d,width:c.width,height:c.height})});
+  if(!r.ok){alert(r.status==429?T[lang].rate:T[lang].err)}else{var jr=await r.json(),u="data:image/jpeg;base64,"+jr.image,i=new Image();i.onload=function(){im=i;rotn=0;flp=false;gr=false;draw()};i.src=u}
+ }catch(e){alert(T[lang].err)}b.textContent=old;b.disabled=false};
+ap();
+</script>
+</body>
+</html>
