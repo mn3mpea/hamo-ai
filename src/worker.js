@@ -155,7 +155,6 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === "/googlebe9d58949c886ec9.html") return new Response("google-site-verification: googlebe9d58949c886ec9.html", { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/api/redeem" && req.method === "POST") {
-      if (!(await session(req, env))) return json({ error: "auth" }, 401);
       const ip = req.headers.get("cf-connecting-ip") || "x";
       if (triedTooMuch(ip)) return json({ error: "rate" }, 429);
       let b;
@@ -207,24 +206,44 @@ export default {
         return new Response(null, { status: 302, headers: h });
       } catch (e) { return bad(); }
     }
+    if (url.pathname === "/auth/code" && req.method === "POST") {
+      const ip = req.headers.get("cf-connecting-ip") || "x";
+      if (triedTooMuch(ip)) return json({ error: "rate" }, 429);
+      let b; try { b = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
+      const c = String(b.code || "").trim().toUpperCase();
+      if (!c || c.length > 60 || !env.HAMO_CODES || !env.SESSION_SECRET) return json({ error: "invalid" }, 400);
+      const pv = await env.HAMO_CODES.get("p:" + (await sha(c)));
+      if (pv === null) return json({ error: "invalid" }, 400);
+      const tok = await signSess(env, { sub: "code-owner", email: OWNER_EMAIL, name: "owner", ev: true, exp: Date.now() + 30 * 864e5 });
+      return new Response(JSON.stringify({ ok: true, role: "owner" }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": ck("hs", tok, 30 * 86400) } });
+    }
     if (url.pathname === "/auth/logout") return new Response(null, { status: 302, headers: { location: "/", "set-cookie": ck("hs", "", 0) } });
     if (url.pathname === "/api/hit" && req.method === "POST") { stat(env, ctx, "visit", ""); return json({ ok: true }); }
     if (url.pathname.startsWith("/api/")) {
-      const me = await session(req, env);
-      if (!me) return json({ error: "auth" }, 401);
-      req.me = me;
+      const me = (await session(req, env)) || null;
+      const open = !url.pathname.startsWith("/api/convs") && url.pathname !== "/api/stats";
+      if (!me && !open) return json({ error: "auth" }, 401);
+      req.me = me || {};
       if (url.pathname === "/api/models") return json({ models: available(env, await role(req, env)) });
-      if (url.pathname === "/api/me") return json({ email: me.email, ev: me.ev, name: me.name, role: await role(req, env) });
+      if (url.pathname === "/api/me") return json({ email: me ? me.email : "", ev: me ? me.ev : false, name: me ? me.name : "", role: await role(req, env) });
       if (url.pathname.startsWith("/api/convs")) {
-        const d = env.CHATS.get(env.CHATS.idFromName(me.sub));
-        if (url.pathname === "/api/convs" && req.method === "GET") return d.fetch("https://c/list");
+        const isOwner = (await role(req, env)) === "owner";
+        const d = env.CHATS.get(env.CHATS.idFromName(isOwner ? "owner" : me.sub));
+        const d2 = isOwner && me.sub !== "owner" ? env.CHATS.get(env.CHATS.idFromName(me.sub)) : null;
+        if (url.pathname === "/api/convs" && req.method === "GET") {
+          if (!d2) return d.fetch("https://c/list");
+          const a = (await (await d.fetch("https://c/list")).json()).convs, b2 = (await (await d2.fetch("https://c/list")).json()).convs, m = new Map();
+          for (const x of [...b2, ...a]) { const y = m.get(x.id); if (!y || x.ts >= y.ts) m.set(x.id, x); }
+          return json({ convs: [...m.values()].sort((p, q) => p.ts - q.ts) });
+        }
         if (url.pathname === "/api/convs" && req.method === "PUT") {
           let o; try { o = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
           if (!o || typeof o.id !== "string" || o.id.length > 40 || !Array.isArray(o.msgs)) return json({ error: "bad" }, 400);
           const msgs = o.msgs.slice(-200).filter(m => m && typeof m.content === "string" && (m.role === "user" || m.role === "assistant")).map(m => ({ role: m.role, content: m.content.slice(0, 20000) }));
           return d.fetch("https://c/put", { method: "POST", body: JSON.stringify({ id: o.id, ts: Number(o.ts) || Date.now(), model: String(o.model || "").slice(0, 80), msgs }) });
         }
-        if (url.pathname === "/api/convs" && req.method === "DELETE") return d.fetch("https://c/" + (url.searchParams.get("id") ? "del?id=" + encodeURIComponent(url.searchParams.get("id")) : "delall"));
+        if (url.pathname === "/api/convs" && req.method === "DELETE") { const t = "https://c/" + (url.searchParams.get("id") ? "del?id=" + encodeURIComponent(url.searchParams.get("id")) : "delall"); if (d2) await d2.fetch(t); return d.fetch(t); }
+        if (false) return d.fetch("https://c/" + (url.searchParams.get("id") ? "del?id=" + encodeURIComponent(url.searchParams.get("id")) : "delall"));
         return json({ error: "no" }, 404);
       }
     }
