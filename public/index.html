@@ -94,8 +94,8 @@ var dev=S.hdev;if(!dev){dev=(crypto.randomUUID?crypto.randomUUID():String(Date.n
 function HD(){var o={"content-type":"application/json","x-hamo-device":dev};if(S.hcode)o["x-hamo-code"]=S.hcode;return o}
 var cid=null;
 function convs(){try{return JSON.parse(S.hconv||"[]")}catch(e){return[]}}
-function saveConv(){if(!S.hown)return;var a=convs(),o={id:cid||(cid=String(Date.now())),ts:Date.now(),model:$("model").value,msgs:hist.slice()},k=a.findIndex(function(x){return x.id==o.id});if(k>=0)a[k]=o;else a.push(o);try{S.hconv=JSON.stringify(a.slice(-100))}catch(e){}}
-function restore(){var a=convs();if(!S.hown||!a.length)return;var c=a[a.length-1];if(!c.msgs||!c.msgs.length)return;cid=c.id;hist=c.msgs.slice();hist.forEach(function(m){add(m.role,m.content)})}
+function saveConv(){var a=convs(),o={id:cid||(cid=String(Date.now())),ts:Date.now(),model:$("model").value,msgs:hist.slice()},k=a.findIndex(function(x){return x.id==o.id});if(k>=0)a[k]=o;else a.push(o);try{S.hconv=JSON.stringify(a.slice(-100))}catch(e){}}
+function restore(){var a=convs();if(!a.length)return;var c=a[a.length-1];if(!c.msgs||!c.msgs.length)return;cid=c.id;hist=c.msgs.slice();hist.forEach(function(m){add(m.role,m.content)})}
 var lang=S.hlang||"ar",theme=S.htheme||"dark",hist=[],busy=false,ctl=null;
 function ap(){document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";document.documentElement.dataset.theme=theme;
  $("lang").textContent=lang=="ar"?"EN":"عربي";$("theme").textContent=theme=="dark"?"☀":"☾";
