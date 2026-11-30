@@ -203,22 +203,40 @@ $("spk").onclick=function(){var V=VT[lang];if(!spkOn){if(!window.speechSynthesis
   setTimeout(function(){if(lang=="ar"&&!arVoice())alert(V.novoice)},600)}
  else{spkOn=false;S.hspk="";$("spk").className="";if(window.speechSynthesis)speechSynthesis.cancel()}};
 function clean(t){return t.replace(/```[\s\S]*?```/g," ").replace(/[`*#_>]/g,"").slice(0,1500)}
-function speak(t){if(ROLE!="owner")return;if(callOn){spoke=true;if(!say(clean(t),0,listen))endCall();return}if(!spkOn)return;say(clean(t))}
-var crec=null,wl=null,cerr=0,spoke=false;
-function callMsg(m){var e=$("t");e.placeholder=m}
+var crec=null,wl=null,cerr=0,spoke=false,cwd=null,clang=null,cstate="";
+var CT={ar:{init:"بجهّز المايك...",lis:"🎤 بسمعك... اتكلم",thk:"⏳ بفكر...",spk:"🔊 بتكلم...",end:"إنهاء المكالمة",perm:"المايك مش مسموح. اضغط على القفل جنب العنوان فوق، الأذونات، المايك، سماح. وبعدين اضغط 📞 تاني.",nomic:"مفيش مايك شغال على الجهاز ده، أو تطبيق تاني بيستخدمه. اقفل أي تطبيق بيسجل صوت وجرب تاني.",net:"الكتابة بالصوت محتاجة إنترنت. المكالمة اتقفلت.",lang:"Chrome مش بيدعم التعرف على العربي (ar-EG) هنا. جاري تجربة عربي عام.",fail:"التعرف على الصوت مشتغلش (",chrome:"المتصفح ده مش بيدعم المكالمة. افتح الموقع في Chrome على أندرويد.",nov:"⚠ مفيش صوت عربي على الجهاز، فمش هسمع صوتي. نزّل Speech Services by Google وفعّل العربي. الرد هيظهر مكتوب.",stuck:"السماعة وقفت، كمّلت لوحدي."},en:{init:"Preparing mic...",lis:"🎤 Listening... speak",thk:"⏳ Thinking...",spk:"🔊 Speaking...",end:"End call",perm:"Microphone blocked. Tap the lock icon next to the address, Permissions, Microphone, Allow. Then tap 📞 again.",nomic:"No working microphone, or another app is using it. Close apps that record audio and try again.",net:"Speech input needs internet. Call ended.",lang:"Chrome does not support Arabic (ar-EG) recognition here. Trying generic Arabic.",fail:"Speech recognition failed (",chrome:"This browser does not support calls. Open the site in Chrome on Android.",nov:"No Arabic voice on this device, so I cannot speak. Install Speech Services by Google and enable Arabic. Replies show as text.",stuck:"Speech stalled, continuing."}};
+function cbar(m,bad){var e=$("cs");if(!e){e=document.createElement("div");e.id="cs";e.style.cssText="position:fixed;left:8px;right:8px;bottom:84px;z-index:50;padding:10px 12px;border-radius:12px;border:1px solid var(--fg);background:var(--bg);color:var(--fg);font-size:15px;text-align:center;display:flex;gap:10px;align-items:center;justify-content:space-between";e.innerHTML='<span id="cst" style="flex:1"></span><button id="cx" type="button" style="padding:6px 12px"></button>';document.body.appendChild(e);$("cx").onclick=function(){endCall()}}
+ e.hidden=false;e.style.display="flex";$("cst").textContent=m;$("cst").style.fontWeight=bad?"700":"400";$("cx").textContent=CT[lang].end}
+function cset(k){cstate=k;if(callOn)cbar(CT[lang][k])}
+function cfail(m){var keep=callOn;endCall(true);cbar(m,1);if(keep)setTimeout(function(){var e=$("cs");if(e&&!callOn)e.style.display="none"},15000);$("cx").onclick=function(){$("cs").style.display="none"};$("cx").textContent="OK"}
+function chunks(t){var o=[],x=t.split(/(?<=[.!?؟،,\n])\s+/),c="";x.forEach(function(w){if((c+" "+w).length>180&&c){o.push(c);c=w}else c=c?c+" "+w:w});if(c)o.push(c);return o.slice(0,12)}
+function csay(t,done){var ps=chunks(t),i=0,fin=false;function ff(){if(!fin){fin=true;clearInterval(iv);done()}}
+ var last=Date.now(),iv=setInterval(function(){if(!callOn){clearInterval(iv);return}if(!speechSynthesis.speaking&&!speechSynthesis.pending&&Date.now()-last>1500)ff()},700);
+ function nx(){if(!callOn||fin)return;if(i>=ps.length){ff();return}var u=new SpeechSynthesisUtterance(ps[i++]),ar=/[\u0600-\u06FF]/.test(u.text);u.lang=ar?"ar-EG":"en-US";if(ar){var v=arVoice();if(v)u.voice=v}u.onend=function(){last=Date.now();nx()};u.onerror=function(){last=Date.now();nx()};last=Date.now();try{speechSynthesis.speak(u)}catch(e){ff()}}
+ try{speechSynthesis.cancel()}catch(e){}setTimeout(nx,150)}
+function speak(t){if(ROLE!="owner")return;if(callOn){spoke=true;cset("spk");csay(clean(t),function(){setTimeout(listen,700)});return}if(!spkOn)return;say(clean(t))}
+function submitNow(){var f=$("f");if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event("submit",{cancelable:true}))}
 function listen(){if(!callOn)return;if(busy){setTimeout(listen,500);return}
- var V=VT[lang],r=new SR(),txt="";crec=r;r.lang=lang=="ar"?"ar-EG":"en-US";r.interimResults=true;r.continuous=false;callMsg(lang=="ar"?"بسمعك... (اضغط 📞 للإنهاء)":"Listening... (tap 📞 to end)");
+ var V=VT[lang],r=new SR(),txt="",done=false;crec=r;r.lang=clang||(lang=="ar"?"ar-EG":"en-US");r.interimResults=true;r.continuous=false;cset("lis");$("t").value="";
+ clearTimeout(cwd);cwd=setTimeout(function(){try{r.abort()}catch(e){}},20000);
  r.onresult=function(e){txt="";for(var i=0;i<e.results.length;i++)txt+=e.results[i][0].transcript;$("t").value=txt;cerr=0};
- r.onerror=function(e){var c=e&&e.error;if(c=="not-allowed"||c=="service-not-allowed"){alert(V.perm);endCall()}else if(c=="network"){alert(V.net);endCall()}else if(c!="no-speech"&&c!="aborted"){if(++cerr>3){alert(V.err);endCall()}}};
- r.onend=function(){crec=null;if(!callOn)return;if(txt.trim()){$("f").requestSubmit()}else setTimeout(listen,300)};
- try{r.start()}catch(e){if(++cerr>3)endCall();else setTimeout(listen,800)}}
-function endCall(){callOn=false;$("call").className="";if(crec){try{crec.abort()}catch(e){}crec=null}if(window.speechSynthesis)speechSynthesis.cancel();if(wl){try{wl.release()}catch(e){}wl=null}$("t").value="";ap()}
-$("call").onclick=function(){var V=VT[lang];if(callOn){endCall();return}
- if(!SR){alert(V.nosr);return}if(!window.speechSynthesis){alert(V.notts);return}
- callOn=true;cerr=0;$("call").className="on";if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){wl=l}).catch(function(){});
- if(lang=="ar"&&!arVoice())setTimeout(function(){if(callOn&&!arVoice())alert(V.novoice)},600);
- say(lang=="ar"?"أيوه يا منعم، سامعك":"Hi, I'm listening",0,listen)||listen()};
-document.addEventListener("visibilitychange",function(){if(callOn&&!document.hidden&&!crec&&!busy&&!(window.speechSynthesis&&speechSynthesis.speaking))listen()});
+ r.onerror=function(e){var c=e&&e.error;done=true;
+  if(c=="not-allowed"||c=="service-not-allowed")cfail(CT[lang].perm);
+  else if(c=="audio-capture")cfail(CT[lang].nomic);
+  else if(c=="network")cfail(CT[lang].net);
+  else if(c=="language-not-supported"){if(clang!="ar"){clang="ar";cbar(CT[lang].lang,1)}else cfail(CT[lang].fail+c+")")}
+  else if(c!="no-speech"&&c!="aborted"){if(++cerr>3)cfail(CT[lang].fail+c+")")}};
+ r.onend=function(){clearTimeout(cwd);crec=null;if(!callOn)return;if(txt.trim()){cset("thk");submitNow();setTimeout(function(){if(callOn&&!busy&&!spoke&&cstate=="thk")listen()},1500)}else setTimeout(listen,600)};
+ try{r.start()}catch(e){crec=null;if(++cerr>3)cfail(CT[lang].fail+"start)");else setTimeout(listen,900)}}
+function endCall(keep){callOn=false;$("call").className="";clearTimeout(cwd);if(crec){try{crec.abort()}catch(e){}crec=null}try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}if(wl){try{wl.release()}catch(e){}wl=null}$("t").value="";if(!keep){var e=$("cs");if(e)e.style.display="none"}ap()}
+$("call").onclick=function(){if(callOn){endCall();return}
+ if(!SR||!window.speechSynthesis||!window.SpeechSynthesisUtterance){cfail(CT[lang].chrome);return}
+ callOn=true;cerr=0;clang=null;spoke=false;$("call").className="on";cset("init");
+ try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){wl=l}).catch(function(){})}catch(e){}
+ var go=function(){if(!callOn)return;var hasV=!!arVoice();if(lang=="ar"&&!hasV)cbar(CT[lang].nov,1);
+  speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(lang=="ar"?"أيوه يا منعم، سامعك":"Hi, I'm listening"),f=false,nx=function(){if(!f){f=true;setTimeout(listen,hasV||lang!="ar"?700:3500)}};u.lang=lang=="ar"?"ar-EG":"en-US";var v=lang=="ar"?arVoice():null;if(v)u.voice=v;u.onend=nx;u.onerror=nx;setTimeout(nx,4000);speechSynthesis.speak(u)};
+ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){st.getTracks().forEach(function(t){t.stop()});setTimeout(go,300)}).catch(function(e){cfail(e&&(e.name=="NotAllowedError"||e.name=="SecurityError")?CT[lang].perm:CT[lang].nomic)});else go()};
+document.addEventListener("visibilitychange",function(){if(callOn&&!document.hidden&&!crec&&!busy&&!(window.speechSynthesis&&speechSynthesis.speaking))listen();if(callOn&&!document.hidden&&navigator.wakeLock&&!wl)navigator.wakeLock.request("screen").then(function(l){wl=l}).catch(function(){})});
 ap();ownUI();
 var LG={ar:{t:"سجّل دخولك علشان تبدأ",b:"الدخول بحساب Google",d:"محادثاتك بتتحفظ على حسابك في سيرفر الموقع علشان تلاقيها على أي جهاز. تقدر تصدّرها أو تمسحها في أي وقت.",p:"سياسة الخصوصية",ex:"تصدير",out:"خروج",inn:"دخول بحساب Google"},en:{t:"Sign in to start",b:"Sign in with Google",d:"Your chats are stored on your account on the site's server so they follow you across devices. You can export or delete them anytime.",p:"Privacy policy",ex:"Export",out:"Sign out",inn:"Sign in with Google"}};
 $("lgc")&&0;function showLogin(){var l=LG[lang];$("lgt").textContent=l.t;$("lgb").textContent=l.b;$("lgd").textContent=l.d;$("lgp").textContent=l.p;$("lgc").textContent=KT[lang].havec;$("lg").hidden=false}
