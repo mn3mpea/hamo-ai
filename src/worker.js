@@ -275,7 +275,7 @@ export default {
           const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
             method: "POST",
             headers: { "content-type": "application/json", authorization: "Bearer " + env.OPENROUTER_API_KEY, "HTTP-Referer": "https://hamo.mn3m.workers.dev", "X-Title": "Hamo" },
-            body: JSON.stringify({ model: model.id, messages: full, stream: true, max_tokens: 1500 }),
+            body: JSON.stringify({ model: model.id, messages: full, stream: true, max_tokens: 3000, reasoning: { enabled: false } }),
           });
           if (!r.ok) return json({ error: "upstream", detail: "or " + r.status }, 502);
           return new Response(r.body, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
