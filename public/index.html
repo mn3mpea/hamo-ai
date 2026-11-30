@@ -40,7 +40,7 @@ main{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10
 #cm>div{width:100%;max-width:360px;text-align:center}#cmb input{width:100%;padding:12px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;text-align:center;letter-spacing:1px}#cmb .go{width:100%;margin-top:10px;padding:12px;background:var(--fg);color:var(--bg);font-weight:700}
 #cmb.vipc{background:var(--fg);color:var(--bg);border:4px double var(--bg);outline:2px solid var(--fg);border-radius:16px;padding:28px 16px}#cmb .big{font-size:42px;font-weight:700;margin-bottom:6px}#cmb.vipc p{color:var(--bg)}
 #bdg{font-size:11px;font-weight:700;background:var(--fg);color:var(--bg);border-radius:6px;padding:1px 7px;margin-inline-start:6px;vertical-align:middle}#bdg[hidden]{display:none}
-#mic[hidden],#spk[hidden]{display:none}#mic.on,#spk.on{background:var(--fg);color:var(--bg)}
+#mic[hidden],#spk[hidden],#call[hidden]{display:none}#mic.on,#spk.on,#call.on{background:var(--fg);color:var(--bg)}
 #hv[hidden]{display:none}#lg{display:flex;align-items:center;justify-content:center}#lg[hidden]{display:none}
 #hv .it{display:block;width:100%;text-align:start;margin:8px 0;padding:12px;background:var(--card)}#hv .it small{display:block;color:var(--mut);margin-top:2px}
 #ov{position:fixed;inset:0;background:var(--bg);z-index:9;overflow:auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
@@ -66,6 +66,7 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <button id="code" aria-label="code">🔑</button>
   <button id="own" aria-label="owner" hidden>📊</button>
   <button id="spk" aria-label="speak" hidden>🔊</button>
+  <button id="call" aria-label="call" hidden>📞</button>
   <button id="theme" aria-label="theme">☾</button>
   <button id="lang" aria-label="language">EN</button>
   <button id="new" data-i="new">جديد</button>
@@ -110,7 +111,7 @@ var CV=[];function convs(){return CV}
 function api(m,u,b){return fetch(u,{method:m,headers:HD(),body:b?JSON.stringify(b):undefined}).then(function(r){if(r.status==401){throw 0}return r})}
 function saveConv(){var o={id:cid||(cid=String(Date.now())),ts:Date.now(),model:$("model").value,msgs:hist.slice()},k=CV.findIndex(function(x){return x.id==o.id});if(k>=0)CV[k]=o;else CV.push(o);CV=CV.slice(-100);if(ME)api("PUT","/api/convs",o).catch(function(){});}
 function restore(){var a=convs();if(!a.length)return;var c=a[a.length-1];if(!c.msgs||!c.msgs.length)return;cid=c.id;hist=c.msgs.slice();hist.forEach(function(m){add(m.role,m.content)})}
-var lang=S.hlang||"ar",theme=S.htheme||"dark",hist=[],busy=false,ctl=null;
+var callOn=false;var lang=S.hlang||"ar",theme=S.htheme||"dark",hist=[],busy=false,ctl=null;
 function ap(){document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";document.documentElement.dataset.theme=theme;
  $("lang").textContent=lang=="ar"?"EN":"عربي";$("theme").textContent=theme=="dark"?"☀":"☾";
  document.querySelectorAll("[data-i]").forEach(function(e){e.textContent=T[lang][e.dataset.i]});
@@ -126,7 +127,7 @@ $("own").onclick=async function(){var ar=lang=="ar",T2=ar?{t:"لوحة الما�
  $("cl").onclick=function(){if(confirm(T2.sure)){CV=[];cid=null;delete S.hconv;if(ME)api("DELETE","/api/convs").catch(function(){})}}};
 var ROLE="",ME="";
 var KT={ar:{ttl:"كود الدعوة",ph:"اكتب الكود",go:"تفعيل",x:"قفل",bad:"الكود غلط.",used:"الكود ده مستخدم قبل كده.",bad2:"الكود غلط. لو ده كود دعوة، سجّل دخولك بحساب Google الأول.",havec:"عندي كود",acc:"الكود ده خاص بحساب تاني. سجّل دخول بحسابك الصح الأول وجرب تاني.",inn:"سجّل دخولك بحساب Google الأول وبعدين اكتب الكود.",as:"داخل بحساب: ",rate:"استنى شوية وجرب تاني.",err:"حصل خطأ، جرب تاني.",code:"كود دعوة مفعّل",codeD:"من غير حد للرسائل في الدقيقة.",vip:"عضو VIP",vipD:"من غير حد للرسائل، وجودة صور أعلى (768).",own:"المالك",ownD:"كل المميزات: موديلات إضافية، صور 1024، إحصائيات، تصدير، صوت."},en:{ttl:"Invite code",ph:"Enter code",go:"Activate",x:"Close",bad:"Invalid code.",used:"This code was already used.",bad2:"Invalid code. If it is an invite code, sign in with Google first.",havec:"I have a code",acc:"This code belongs to a different account. Sign in with the right account first.",inn:"Sign in with Google first, then enter the code.",as:"Signed in as: ",rate:"Slow down.",err:"Something went wrong.",code:"Invite code active",codeD:"No per-minute message limit.",vip:"VIP member",vipD:"No message limit and higher image quality (768).",own:"Owner",ownD:"Everything: extra models, 1024 images, stats, export, voice."}};
-function roleUI(){$("own").hidden=ROLE!="owner";$("mic").hidden=$("spk").hidden=ROLE!="owner";var b=$("bdg");b.hidden=ROLE!="vip";b.textContent="★ VIP";$("code").textContent=ROLE=="vip"?"★":"🔑";$("code").hidden=ROLE=="owner"}
+function roleUI(){$("own").hidden=ROLE!="owner";$("mic").hidden=$("spk").hidden=$("call").hidden=ROLE!="owner";if(ROLE!="owner"&&callOn)endCall();var b=$("bdg");b.hidden=ROLE!="vip";b.textContent="★ VIP";$("code").textContent=ROLE=="vip"?"★":"🔑";$("code").hidden=ROLE=="owner"}
 function showKey(msg){var k=KT[lang],c=$("cmb");c.className="";c.innerHTML="";$("cmt").textContent=k.ttl;
  if(ROLE){c.className=ROLE=="vip"?"vipc":"";var a=document.createElement("div");a.className="big";a.textContent=ROLE=="vip"?"★ VIP":ROLE=="owner"?"●":"✓";var t=document.createElement("b");t.textContent=k[ROLE=="vip"?"vip":ROLE=="owner"?"own":"code"];var d=document.createElement("p");d.textContent=k[(ROLE=="vip"?"vip":ROLE=="owner"?"own":"code")+"D"];c.append(a,t,d)}
  else{var i=document.createElement("input");i.id="ci";i.placeholder=k.ph;i.dir="ltr";i.autocomplete="off";var g=document.createElement("button");g.textContent=k.go;g.className="go";var m=document.createElement("p");m.className="note";m.id="cmm";if(msg)m.textContent=msg;var who=document.createElement("p");who.className="note";who.dir="ltr";who.textContent=ME?k.as+ME:"";c.append(i,g,m,who);
@@ -167,7 +168,7 @@ $("f").onsubmit=async function(e){e.preventDefault();
     while((n=b.indexOf("\n"))>=0){var ln=b.slice(0,n).trim();b=b.slice(n+1);if(ln.indexOf("data:")!==0)continue;var d=ln.slice(5).trim();if(d=="[DONE]")continue;try{var jj=JSON.parse(d),t=jj.response!==undefined?jj.response:(jj.choices&&jj.choices[0]&&jj.choices[0].delta&&jj.choices[0].delta.content);if(t){acc+=t;el.innerHTML=md(acc);$("chat").scrollTop=1e9}}catch(_){}}}
    if(acc){hist.push({role:"assistant",content:acc});saveConv();speak(acc)}else{el.textContent=T[lang].err;hist.pop()}}
  }catch(err){if(acc)hist.push({role:"assistant",content:acc});else{el.textContent=T[lang].err;hist.pop()}}
- busy=false;ctl=null;ap()};
+ busy=false;ctl=null;ap();if(callOn&&!spoke)setTimeout(listen,600);spoke=false};
 $("t").addEventListener("keydown",function(e){if(e.key=="Enter"&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){e.preventDefault();$("f").requestSubmit()}});
 /* image editor */
 var im=null,rotn=0,flp=false,gr=false,cv=$("cv"),cx=cv.getContext("2d");
@@ -197,11 +198,27 @@ $("mic").onclick=function(){var V=VT[lang];if(!SR){alert(V.nosr);return}
  r.onerror=function(e){var c=e&&e.error;if(c=="not-allowed"||c=="service-not-allowed")alert(V.perm);else if(c=="no-speech")alert(V.nosp);else if(c=="network")alert(V.net);else if(c!="aborted")alert(V.err)};
  r.onend=function(){rec=null;$("mic").className=""};try{r.start()}catch(e){rec=null;$("mic").className="";alert(V.err)}};
 var spkOn=S.hspk=="1";$("spk").className=spkOn?"on":"";
-function say(t,test){if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;speechSynthesis.cancel();var ar=/[\u0600-\u06FF]/.test(t),u=new SpeechSynthesisUtterance(t);u.lang=ar?"ar-EG":"en-US";if(ar){var v=arVoice();if(v)u.voice=v}speechSynthesis.speak(u);return true}
+function say(t,test,done){if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;speechSynthesis.cancel();var ar=/[\u0600-\u06FF]/.test(t),u=new SpeechSynthesisUtterance(t);u.lang=ar?"ar-EG":"en-US";if(ar){var v=arVoice();if(v)u.voice=v}if(done){var fin=false,f=function(){if(!fin){fin=true;done()}};u.onend=f;u.onerror=f;setTimeout(f,60000)}speechSynthesis.speak(u);return true}
 $("spk").onclick=function(){var V=VT[lang];if(!spkOn){if(!window.speechSynthesis){alert(V.notts);return}spkOn=true;S.hspk="1";$("spk").className="on";say(lang=="ar"?"تمام، القراءة بالصوت شغالة":"Voice reading is on");
   setTimeout(function(){if(lang=="ar"&&!arVoice())alert(V.novoice)},600)}
  else{spkOn=false;S.hspk="";$("spk").className="";if(window.speechSynthesis)speechSynthesis.cancel()}};
-function speak(t){if(ROLE!="owner"||!spkOn)return;say(t.replace(/```[\s\S]*?```/g," ").replace(/[`*#_>]/g,"").slice(0,1500))}
+function clean(t){return t.replace(/```[\s\S]*?```/g," ").replace(/[`*#_>]/g,"").slice(0,1500)}
+function speak(t){if(ROLE!="owner")return;if(callOn){spoke=true;if(!say(clean(t),0,listen))endCall();return}if(!spkOn)return;say(clean(t))}
+var crec=null,wl=null,cerr=0,spoke=false;
+function callMsg(m){var e=$("t");e.placeholder=m}
+function listen(){if(!callOn)return;if(busy){setTimeout(listen,500);return}
+ var V=VT[lang],r=new SR(),txt="";crec=r;r.lang=lang=="ar"?"ar-EG":"en-US";r.interimResults=true;r.continuous=false;callMsg(lang=="ar"?"بسمعك... (اضغط 📞 للإنهاء)":"Listening... (tap 📞 to end)");
+ r.onresult=function(e){txt="";for(var i=0;i<e.results.length;i++)txt+=e.results[i][0].transcript;$("t").value=txt;cerr=0};
+ r.onerror=function(e){var c=e&&e.error;if(c=="not-allowed"||c=="service-not-allowed"){alert(V.perm);endCall()}else if(c=="network"){alert(V.net);endCall()}else if(c!="no-speech"&&c!="aborted"){if(++cerr>3){alert(V.err);endCall()}}};
+ r.onend=function(){crec=null;if(!callOn)return;if(txt.trim()){$("f").requestSubmit()}else setTimeout(listen,300)};
+ try{r.start()}catch(e){if(++cerr>3)endCall();else setTimeout(listen,800)}}
+function endCall(){callOn=false;$("call").className="";if(crec){try{crec.abort()}catch(e){}crec=null}if(window.speechSynthesis)speechSynthesis.cancel();if(wl){try{wl.release()}catch(e){}wl=null}$("t").value="";ap()}
+$("call").onclick=function(){var V=VT[lang];if(callOn){endCall();return}
+ if(!SR){alert(V.nosr);return}if(!window.speechSynthesis){alert(V.notts);return}
+ callOn=true;cerr=0;$("call").className="on";if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(l){wl=l}).catch(function(){});
+ if(lang=="ar"&&!arVoice())setTimeout(function(){if(callOn&&!arVoice())alert(V.novoice)},600);
+ say(lang=="ar"?"أيوه يا منعم، سامعك":"Hi, I'm listening",0,listen)||listen()};
+document.addEventListener("visibilitychange",function(){if(callOn&&!document.hidden&&!crec&&!busy&&!(window.speechSynthesis&&speechSynthesis.speaking))listen()});
 ap();ownUI();
 var LG={ar:{t:"سجّل دخولك علشان تبدأ",b:"الدخول بحساب Google",d:"محادثاتك بتتحفظ على حسابك في سيرفر الموقع علشان تلاقيها على أي جهاز. تقدر تصدّرها أو تمسحها في أي وقت.",p:"سياسة الخصوصية",ex:"تصدير",out:"خروج",inn:"دخول بحساب Google"},en:{t:"Sign in to start",b:"Sign in with Google",d:"Your chats are stored on your account on the site's server so they follow you across devices. You can export or delete them anytime.",p:"Privacy policy",ex:"Export",out:"Sign out",inn:"Sign in with Google"}};
 $("lgc")&&0;function showLogin(){var l=LG[lang];$("lgt").textContent=l.t;$("lgb").textContent=l.b;$("lgd").textContent=l.d;$("lgp").textContent=l.p;$("lgc").textContent=KT[lang].havec;$("lg").hidden=false}
