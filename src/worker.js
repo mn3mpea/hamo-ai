@@ -33,6 +33,7 @@ async function role(req, env) {
     if (!c || c.length > 40 || !okDev(d)) return "";
     const h = await sha(c);
     if ((await env.HAMO_CODES.get("v:" + h)) === d) return "vip";
+    if ((await env.HAMO_CODES.get("w:" + h)) === d) return "voice";
     if ((await env.HAMO_CODES.get("m:" + h)) !== null) { const r = await (await env.CHATS.get(env.CHATS.idFromName("m:" + h)).fetch("https://c/has?dev=" + d)).json(); if (r.ok) return "code"; }
     if ((await env.HAMO_CODES.get(h)) === d) return "code";
     return "";
@@ -175,6 +176,7 @@ export default {
         return json({ error: "account" }, 403);
       }
       if ((cur = await env.HAMO_CODES.get("v:" + h)) !== null) { kind = "vip"; key = "v:" + h; }
+      else if ((cur = await env.HAMO_CODES.get("w:" + h)) !== null) { kind = "voice"; key = "w:" + h; }
       else cur = await env.HAMO_CODES.get(h);
       if (cur === null) return json({ error: "invalid" }, 400);
       if (cur === d) return json({ ok: true, role: kind, owner: kind === "owner" });
