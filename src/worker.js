@@ -271,6 +271,7 @@ export default {
       try {
         let sys = SYSTEM;
         if ((await role(req, env)) === "owner") { try { const pr = await env.HAMO_CODES.get("profile"); if (pr) sys += "\n\n" + pr.slice(0, 4000); } catch (e) {} }
+        else { try { const cc = (req.headers.get("x-hamo-code") || "").trim().toUpperCase(); if (cc && cc.length <= 40) { const pf = await env.HAMO_CODES.get("pf:" + (await sha(cc))); if (pf && (await role(req, env)) === "code") sys += "\n\n" + pf.slice(0, 3000); } } catch (e) {} }
         const full = [{ role: "system", content: sys }, ...msgs];
         const meta = MODELS.find(m => m.id === model.id);
         if (meta.provider === "or") {
