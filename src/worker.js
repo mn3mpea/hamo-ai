@@ -117,11 +117,22 @@ function triedTooMuch(ip) {
   if (tries.size > 5000) tries.clear();
   return w.length > 8;
 }
+const bads = new Map();
+function failNow(ip) {
+  const now = Date.now(), w = (bads.get(ip) || []).filter(t => now - t < 60000);
+  w.push(now); bads.set(ip, w);
+  if (bads.size > 5000) bads.clear();
+}
+function tooManyFails(ip) {
+  const now = Date.now(), w = (bads.get(ip) || []).filter(t => now - t < 60000);
+  bads.set(ip, w);
+  return w.length >= 8;
+}
 function limited(ip) {
   const now = Date.now(), w = (hits.get(ip) || []).filter(t => now - t < 60000);
   w.push(now); hits.set(ip, w);
   if (hits.size > 5000) hits.clear();
-  return w.length > 25;
+  return w.length > 40;
 }
 function sse(text) { return "data: " + JSON.stringify({ response: text }) + "\n\n"; }
 
@@ -160,30 +171,31 @@ export default {
     if (url.pathname === "/googlebe9d58949c886ec9.html") return new Response("google-site-verification: googlebe9d58949c886ec9.html", { headers: { "content-type": "text/html; charset=utf-8" } });
     if (url.pathname === "/api/redeem" && req.method === "POST") {
       const ip = req.headers.get("cf-connecting-ip") || "x";
-      if (triedTooMuch(ip)) return json({ error: "rate" }, 429);
+      if (tooManyFails(ip)) return json({ error: "rate" }, 429);
       let b;
       try { b = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
       const c = String(b.code || "").trim().toUpperCase(), d = b.device;
-      if (!c || c.length > 40 || !okDev(d) || !env.HAMO_CODES) return json({ error: "invalid" }, 400);
+      if (!c || c.length > 40 || !okDev(d) || !env.HAMO_CODES) { failNow(ip); return json({ error: "invalid" }, 400); }
       const h = await sha(c);
       let kind = "code", key = h, cur;
       const mx = await env.HAMO_CODES.get("m:" + h);
       if (mx !== null) {
         const r = await (await env.CHATS.get(env.CHATS.idFromName("m:" + h)).fetch("https://c/claim?dev=" + d + "&max=" + (Number(mx) || 6))).json();
-        return r.ok ? json({ ok: true, role: "code", owner: false }) : json({ error: "used" }, 409);
+        if (r.ok) return json({ ok: true, role: "code", owner: false });
+        failNow(ip); return json({ error: "used" }, 409);
       }
       const pv = await env.HAMO_CODES.get("p:" + h);
       if (pv !== null) {
         const m = (await session(req, env)) || {};
         if (m.ev === true && String(m.email || "").toLowerCase() === OWNER_EMAIL) return json({ ok: true, role: "owner", owner: true });
-        return json({ error: "account" }, 403);
+        failNow(ip); return json({ error: "account" }, 403);
       }
       if ((cur = await env.HAMO_CODES.get("v:" + h)) !== null) { kind = "vip"; key = "v:" + h; }
       else if ((cur = await env.HAMO_CODES.get("w:" + h)) !== null) { kind = "voice"; key = "w:" + h; }
       else cur = await env.HAMO_CODES.get(h);
-      if (cur === null) return json({ error: "invalid" }, 400);
+      if (cur === null) { failNow(ip); return json({ error: "invalid" }, 400); }
       if (cur === d) return json({ ok: true, role: kind, owner: kind === "owner" });
-      if (cur !== "unused") return json({ error: "used" }, 409);
+      if (cur !== "unused") { failNow(ip); return json({ error: "used" }, 409); }
       await env.HAMO_CODES.put(key, d);
       return json({ ok: true, role: kind, owner: kind === "owner" });
     }
@@ -213,12 +225,12 @@ export default {
     }
     if (url.pathname === "/auth/code" && req.method === "POST") {
       const ip = req.headers.get("cf-connecting-ip") || "x";
-      if (triedTooMuch(ip)) return json({ error: "rate" }, 429);
+      if (tooManyFails(ip)) return json({ error: "rate" }, 429);
       let b; try { b = await req.json(); } catch (e) { return json({ error: "bad" }, 400); }
       const c = String(b.code || "").trim().toUpperCase();
-      if (!c || c.length > 60 || !env.HAMO_CODES || !env.SESSION_SECRET) return json({ error: "invalid" }, 400);
+      if (!c || c.length > 60 || !env.HAMO_CODES || !env.SESSION_SECRET) { failNow(ip); return json({ error: "invalid" }, 400); }
       const pv = await env.HAMO_CODES.get("p:" + (await sha(c)));
-      if (pv === null) return json({ error: "invalid" }, 400);
+      if (pv === null) { failNow(ip); return json({ error: "invalid" }, 400); }
       const tok = await signSess(env, { sub: "code-owner", email: OWNER_EMAIL, name: "owner", ev: true, exp: Date.now() + 30 * 864e5 });
       return new Response(JSON.stringify({ ok: true, role: "owner" }), { headers: { "content-type": "application/json", "cache-control": "no-store", "set-cookie": ck("hs", tok, 30 * 86400) } });
     }
