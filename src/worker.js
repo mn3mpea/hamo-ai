@@ -22,6 +22,9 @@ function available(env, r) {
   return MODELS.filter(m => (m.provider !== "gemini" || env.GEMINI_API_KEY) && (!m.own || r === "owner")).map(({ id, name }) => ({ id, name }));
 }
 async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+const norm = s => String(s || "").toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+const KNOWME = /^(يا )?(انت )?(عارفني|تعرفني|بتعرفني|تعرفيني|فاكرني|بتفتكرني)$/;
+function sseText(t) { return new Response("data: " + JSON.stringify({ response: t }) + "\n\ndata: [DONE]\n\n", { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } }); }
 const okDev = d => typeof d === "string" && /^[A-Za-z0-9-]{16,64}$/.test(d);
 const OWNER_EMAIL = "mnmpea2@gmail.com";
 async function role(req, env) {
@@ -268,10 +271,18 @@ export default {
       msgs = msgs.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map(m => ({ role: m.role, content: m.content.slice(0, 6000) }));
       if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json({ error: "bad" }, 400);
       stat(env, ctx, "msg", model.id);
+      const rl = await role(req, env);
+      const cc = (req.headers.get("x-hamo-code") || "").trim().toUpperCase();
+      try {
+        if (rl === "code" && cc && cc.length <= 40 && KNOWME.test(norm(msgs[msgs.length - 1].content))) {
+          const pi = await env.HAMO_CODES.get("pi:" + (await sha(cc)));
+          if (pi) return sseText(pi.slice(0, 2000));
+        }
+      } catch (e) {}
       try {
         let sys = SYSTEM;
-        if ((await role(req, env)) === "owner") { try { const pr = await env.HAMO_CODES.get("profile"); if (pr) sys += "\n\n" + pr.slice(0, 4000); } catch (e) {} }
-        else { try { const cc = (req.headers.get("x-hamo-code") || "").trim().toUpperCase(); if (cc && cc.length <= 40) { const pf = await env.HAMO_CODES.get("pf:" + (await sha(cc))); if (pf && (await role(req, env)) === "code") sys += "\n\n" + pf.slice(0, 3000); } } catch (e) {} }
+        if (rl === "owner") { try { const pr = await env.HAMO_CODES.get("profile"); if (pr) sys += "\n\n" + pr.slice(0, 4000); } catch (e) {} }
+        else { try { if (cc && cc.length <= 40) { const pf = await env.HAMO_CODES.get("pf:" + (await sha(cc))); if (pf && rl === "code") sys += "\n\n" + pf.slice(0, 3000); } } catch (e) {} }
         const full = [{ role: "system", content: sys }, ...msgs];
         const meta = MODELS.find(m => m.id === model.id);
         if (meta.provider === "or") {
