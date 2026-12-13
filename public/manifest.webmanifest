@@ -1,7 +1,7 @@
 {
-  "name": "Hamo",
-  "short_name": "Hamo",
-  "description": "شات ذكاء اصطناعي مجاني بأكتر من موديل",
+  "name": "Loki",
+  "short_name": "Loki",
+  "description": "Loki: شات ذكاء اصطناعي مجاني بأكتر من موديل",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/?source=pwa",

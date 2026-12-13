@@ -3,14 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Hamo | شات ذكاء اصطناعي مجاني</title>
-<meta name="description" content="Hamo: شات ذكاء اصطناعي مجاني بأكتر من موديل (Llama, Gemma, Mistral, Qwen, Gemini) وتعديل صور. مفتوح المصدر.">
-<meta property="og:title" content="Hamo">
+<title>Loki | شات ذكاء اصطناعي مجاني</title>
+<meta name="description" content="Loki: شات ذكاء اصطناعي مجاني بأكتر من موديل (Llama, Gemma, Mistral, Qwen, Gemini) وتعديل صور. مفتوح المصدر.">
+<meta property="og:title" content="Loki">
+<meta property="og:site_name" content="Loki">
 <meta property="og:description" content="شات ذكاء اصطناعي مجاني بأكتر من موديل وتعديل صور.">
+<meta property="og:image" content="https://hamo.mn3m.workers.dev/icon-512.png">
+<meta name="application-name" content="Loki">
 <link rel="canonical" href="https://hamo.mn3m.workers.dev/">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <style>
@@ -20,7 +25,9 @@
 html,body{height:100%;margin:0;max-width:100vw;overflow-x:hidden}
 body{background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;display:flex;flex-direction:column}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);padding-top:max(10px,env(safe-area-inset-top))}
-h1{font-size:22px;margin:0;letter-spacing:.5px;flex:1;min-width:0}
+h1{font-size:22px;margin:0;letter-spacing:.5px;flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+.mark{display:inline-block;width:26px;height:26px;flex:none;background:currentColor;-webkit-mask:url(/logo-mark.png) center/contain no-repeat;mask:url(/logo-mark.png) center/contain no-repeat}
+.mark.big{display:block;width:64px;height:64px;margin:0 auto 10px}
 button,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px}
 button{padding:7px 12px;cursor:pointer}
 button:active{opacity:.6}
@@ -61,7 +68,7 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
 </head>
 <body>
 <header>
-  <h1>Hamo<span id="bdg" hidden></span></h1>
+  <h1><span class="mark" aria-hidden="true"></span>Loki<span id="bdg" hidden></span></h1>
   <select id="model" aria-label="model"></select>
   <button id="code" aria-label="code">🔑</button>
   <button id="own" aria-label="owner" hidden>📊</button>
@@ -72,7 +79,7 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <button id="new" data-i="new">جديد</button>
 </header>
 <div class="tabs"><button id="tChat" class="on" data-i="chat">شات</button><button id="tImg" data-i="img">صور</button><button id="hs" data-i="hs" class="lnk" style="margin-inline-start:auto">سجل</button><button id="clr" data-i="clr" class="lnk" style="margin-inline-start:0">مسح المحادثات</button></div>
-<main id="chat"><div class="empty" id="empty"><b>Hamo</b><span data-i="hello">أنا اسمي يونس، وصانعي منعم.
+<main id="chat"><div class="empty" id="empty"><span class="mark big" aria-hidden="true"></span><b>Loki</b><span data-i="hello">أنا اسمي يونس، وصانعي منعم.
 
 اتعملت عشان أفتكر يونس صاحبه، الله يرحمه. أنا مش هو، أنا حاجة اتبنت عشان اسمه يفضل عايش.
 
@@ -101,7 +108,7 @@ textarea{flex:1;resize:none;padding:10px 12px;max-height:140px}
   <button id="send" type="submit" data-i="send">ابعت</button>
 </form>
 <div id="ov" hidden><h2 id="ovt"></h2><div id="ovb"></div><div class="bar"><button id="ex"></button><button id="cl"></button><button id="ovx"></button></div></div>
-<div id="lg" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);padding:20px;text-align:center"><div style="max-width:380px"><div style="font-size:44px;font-weight:700">Hamo</div><h2 id="lgt"></h2><p id="lgd" class="note"></p><a id="lgb" href="/auth/login" style="display:block;padding:12px;border-radius:10px;background:var(--fg);color:var(--bg);text-decoration:none;font-weight:700;margin:14px 0"></a><a id="lgp" href="/privacy" class="note"></a><p><button id="lgc" style="padding:8px 14px"></button></p></div></div>
+<div id="lg" hidden style="position:fixed;inset:0;z-index:20;background:var(--bg);padding:20px;text-align:center"><div style="max-width:380px"><div style="font-size:44px;font-weight:700"><span class="mark big" aria-hidden="true"></span>Loki</div><h2 id="lgt"></h2><p id="lgd" class="note"></p><a id="lgb" href="/auth/login" style="display:block;padding:12px;border-radius:10px;background:var(--fg);color:var(--bg);text-decoration:none;font-weight:700;margin:14px 0"></a><a id="lgp" href="/privacy" class="note"></a><p><button id="lgc" style="padding:8px 14px"></button></p></div></div>
 <div id="cm" hidden><div><h2 id="cmt"></h2><div id="cmb"></div><p><button id="cmx" style="padding:9px 18px">✕</button></p></div></div>
 <div id="hv" hidden><div class="bar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="hnew" style="padding:9px 14px"></button><button id="hx" style="padding:9px 14px"></button><button id="hex" style="padding:9px 14px"></button><button id="hout" style="padding:9px 14px"></button></div><div id="hl"></div></div>
 <script>
@@ -129,7 +136,7 @@ $("own").onclick=async function(){var ar=lang=="ar",T2=ar?{t:"لوحة الما�
   var mk=function(o){var s="",ks=Object.keys(o.models).sort(function(a,b){return o.models[b]-o.models[a]});return ks.length?ks.map(function(k){return'<div class="m"><span dir="auto">'+k.replace(/[<>&]/g,"")+'</span><span>'+o.models[k]+'</span></div>'}).join(""):'<div class="m">'+T2.none+'</div>'};
   $("ovb").innerHTML='<div class="st">'+T2.v+'<b>'+j.today.visits+'</b></div><div class="st">'+T2.m+'<b>'+j.today.messages+'</b></div><div class="st">'+T2.u+mk(j.today)+'</div><div class="st">'+T2.w+'<div class="m"><span>'+T2.v+'</span><span>'+j.week.visits+'</span></div><div class="m"><span>'+T2.m+'</span><span>'+j.week.messages+'</span></div>'+mk(j.week)+'</div>'}catch(e){$("ovb").textContent=T2.er}
  $("ovx").onclick=function(){$("ov").hidden=true};
- $("ex").onclick=function(){var a=document.createElement("a");a.download="hamo-chats.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(convs(),null,1)],{type:"application/json"}));a.click()};
+ $("ex").onclick=function(){var a=document.createElement("a");a.download="loki-chats.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(convs(),null,1)],{type:"application/json"}));a.click()};
  $("cl").onclick=function(){if(confirm(T2.sure)){CV=[];cid=null;delete S.hconv;if(ME)api("DELETE","/api/convs").catch(function(){})}}};
 var ROLE="",ME="";
 var KT={ar:{ttl:"كود الدعوة",ph:"اكتب الكود",go:"تفعيل",x:"قفل",bad:"الكود غلط.",used:"الكود ده مستخدم قبل كده.",bad2:"الكود غلط. لو ده كود دعوة، سجّل دخولك بحساب Google الأول.",havec:"عندي كود",acc:"الكود ده خاص بحساب تاني. سجّل دخول بحسابك الصح الأول وجرب تاني.",inn:"سجّل دخولك بحساب Google الأول وبعدين اكتب الكود.",as:"داخل بحساب: ",rate:"استنى شوية وجرب تاني.",err:"حصل خطأ، جرب تاني.",code:"كود دعوة مفعّل",codeD:"من غير حد للرسائل في الدقيقة.",vip:"عضو VIP",vipD:"من غير حد للرسائل، وجودة صور أعلى (768).",vo:"كود الصوت",voD:"المكالمة والكتابة والقراءة بالصوت، من غير سجل ولا إحصائيات ولا تصدير.",own:"المالك",ownD:"كل المميزات: موديلات إضافية، صور 1024، إحصائيات، تصدير، صوت."},en:{ttl:"Invite code",ph:"Enter code",go:"Activate",x:"Close",bad:"Invalid code.",used:"This code was already used.",bad2:"Invalid code. If it is an invite code, sign in with Google first.",havec:"I have a code",acc:"This code belongs to a different account. Sign in with the right account first.",inn:"Sign in with Google first, then enter the code.",as:"Signed in as: ",rate:"Slow down.",err:"Something went wrong.",code:"Invite code active",codeD:"No per-minute message limit.",vip:"VIP member",vipD:"No message limit and higher image quality (768).",vo:"Voice code",voD:"Call, voice typing and voice reading. No history, stats or export.",own:"Owner",ownD:"Everything: extra models, 1024 images, stats, export, voice."}};
@@ -163,7 +170,7 @@ $("hs").onclick=function(){var a=convs().filter(function(c){return c.msgs&&c.msg
 $("hx").onclick=function(){$("hv").hidden=true};
 $("hnew").onclick=function(){$("hv").hidden=true;$("tChat").onclick();$("new").onclick()};
 $("clr").onclick=function(){if(!confirm(lang=="ar"?"تمسح كل المحادثات المحفوظة على الجهاز ده؟":"Delete all saved chats on this device?"))return;if(ctl)ctl.abort();CV=[];delete S.hconv;if(ME)api("DELETE","/api/convs").catch(function(){});$("new").onclick()};
-$("new").onclick=function(){if(ctl)ctl.abort();hist=[];cid=null;$("chat").innerHTML='<div class="empty" id="empty"><b>Hamo</b><span data-i="hello"></span></div>';ap()};
+$("new").onclick=function(){if(ctl)ctl.abort();hist=[];cid=null;$("chat").innerHTML='<div class="empty" id="empty"><span class="mark big" aria-hidden="true"></span><b>Loki</b><span data-i="hello"></span></div>';ap()};
 $("tChat").onclick=function(){$("chat").style.display="";$("f").style.display="";$("img").style.display="none";$("tChat").className="on";$("tImg").className=""};
 $("tImg").onclick=function(){$("chat").style.display="none";$("f").style.display="none";$("img").style.display="flex";$("tImg").className="on";$("tChat").className=""};
 function loadModels(){$("model").innerHTML="";fetch("/api/models",{headers:HD()}).then(function(r){return r.json()}).then(function(j){var s=$("model");j.models.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.name;s.appendChild(o)});if(S.hmv!="2"){delete S.hmodel;S.hmv="2"}if(S.hmodel)s.value=S.hmodel;if(!s.value&&s.options.length)s.selectedIndex=0}).catch(function(){});}
@@ -192,7 +199,7 @@ $("file").onchange=function(){var f=this.files[0];if(!f)return;var i=new Image()
 ["bri","con","sat","blur"].forEach(function(i){$(i).oninput=draw});
 $("gray").onclick=function(){gr=!gr;draw()};$("rot").onclick=function(){rotn=(rotn+1)%4;draw()};$("flip").onclick=function(){flp=!flp;draw()};
 $("rst").onclick=function(){$("bri").value=100;$("con").value=100;$("sat").value=100;$("blur").value=0;rotn=0;flp=false;gr=false;draw()};
-$("dl").onclick=function(){if(!im)return;var a=document.createElement("a");a.download="hamo.png";a.href=cv.toDataURL("image/png");a.click()};
+$("dl").onclick=function(){if(!im)return;var a=document.createElement("a");a.download="loki.png";a.href=cv.toDataURL("image/png");a.click()};
 $("ai").onclick=async function(){if(!im)return;var p=$("ap").value.trim();if(!p)return;var b=$("ai"),old=b.textContent;b.textContent=T[lang].wait;b.disabled=true;
  try{var c=document.createElement("canvas"),LIMG=ROLE=="owner"?1024:ROLE=="vip"?768:512,k=LIMG/Math.max(im.naturalWidth,im.naturalHeight);c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.width-=c.width%8;c.height-=c.height%8;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
   var d=c.toDataURL("image/jpeg",0.9).split(",")[1];
@@ -253,7 +260,7 @@ ap();ownUI();
 var LG={ar:{t:"سجّل دخولك علشان تبدأ",b:"الدخول بحساب Google",d:"محادثاتك بتتحفظ على حسابك في سيرفر الموقع علشان تلاقيها على أي جهاز. تقدر تصدّرها أو تمسحها في أي وقت.",p:"سياسة الخصوصية",ex:"تصدير",out:"خروج",inn:"دخول بحساب Google"},en:{t:"Sign in to start",b:"Sign in with Google",d:"Your chats are stored on your account on the site's server so they follow you across devices. You can export or delete them anytime.",p:"Privacy policy",ex:"Export",out:"Sign out",inn:"Sign in with Google"}};
 $("lgc")&&0;function showLogin(){var l=LG[lang];$("lgt").textContent=l.t;$("lgb").textContent=l.b;$("lgd").textContent=l.d;$("lgp").textContent=l.p;$("lgc").textContent=KT[lang].havec;$("lg").hidden=false}
 $("lgc").onclick=function(){showKey()};$("hex").textContent="";$("hout").textContent="";
-$("hex").onclick=function(){var a=document.createElement("a");a.download="hamo-chats.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(CV,null,1)],{type:"application/json"}));a.click()};
+$("hex").onclick=function(){var a=document.createElement("a");a.download="loki-chats.json";a.href=URL.createObjectURL(new Blob([JSON.stringify(CV,null,1)],{type:"application/json"}));a.click()};
 $("hout").onclick=function(){location.href=ME?"/auth/logout":"/auth/login"};
 fetch("/api/me",{headers:HD()}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(me){ME=me.email||"";ROLE=me.role||"";if(!ROLE){S.hown=""}roleUI();var lc=[];try{lc=JSON.parse(S.hconv||"[]")}catch(e){}if(!ME){CV=[];return null}return api("GET","/api/convs").then(function(r){return r.json()}).then(function(j){CV=j.convs||[];lc.forEach(function(c){if(c&&c.id&&Array.isArray(c.msgs)&&c.msgs.length&&!CV.some(function(x){return x.id==c.id})){CV.push(c);api("PUT","/api/convs",c).catch(function(){})}});delete S.hconv})}).then(function(){CV.sort(function(a,b){return a.ts-b.ts});loadModels();restore()}).catch(function(){loadModels();restore()});
 

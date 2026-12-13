@@ -1,4 +1,4 @@
-# Hamo
+# Loki
 
 Free multi-model AI chat with image editing. Arabic first, dark mode, mobile friendly.
 Live: https://hamo.mn3m.workers.dev
